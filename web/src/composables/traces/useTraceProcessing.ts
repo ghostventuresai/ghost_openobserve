@@ -15,13 +15,22 @@ import {
   type TraceMetadata,
   type ServiceBreakdown,
 } from "@/ts/interfaces/traces/trace.types";
-import { getServiceColor } from "@/utils/traces/traceColors";
+import type { ServiceDetectionConfig } from "@/ts/interfaces/traces/serviceDetection.types";
+import { useSpanServiceDetection } from "@/utils/traces/useSpanServiceDetection";
+import { getOrSetServiceColor } from "@/utils/traces/serviceColorRegistry";
 
 /**
  * Composable for trace data processing
  * @param spans - Either flat Span[] or nested tree with spans
+ * @param spanMap - Map of spans for service detection
+ * @param serviceDetectionConfig - Configuration for span service detection
  */
-export function useTraceProcessing(spans: Ref<Span[] | any[]>) {
+export function useTraceProcessing(
+  spans: Ref<Span[] | any[]>,
+  spanMap: Ref<{ [key: string]: Span[] | any[] }>,
+  serviceDetectionConfig: Ref<ServiceDetectionConfig | null>,
+) {
+  const { resolveSpanIdentity } = useSpanServiceDetection(serviceDetectionConfig);
   /**
    * Convert old tree format to EnrichedSpan format and flatten
    * Handles tree nodes with 'spans' property (children) and 'depth' or calculates depth
@@ -44,6 +53,10 @@ export function useTraceProcessing(spans: Ref<Span[] | any[]>) {
         ? (node.startTimeUs - traceStartTimeUs) / 1000
         : node.startTimeMs || 0;
 
+      console.log(spanMap, node)
+      const resolvedIdentity = resolveSpanIdentity(spanMap.value[node.spanId] as Span);
+
+      console.log("called", resolvedIdentity);
       // Convert old format to EnrichedSpan
       const enrichedSpan: EnrichedSpan = {
         span_id: node.spanId || node.span_id,
@@ -64,7 +77,8 @@ export function useTraceProcessing(spans: Ref<Span[] | any[]>) {
         isExpanded: true,
         isSelected: false,
         isOnCriticalPath: false,
-        color: node.style?.color || "#9CA3AF",
+        resolvedIdentity,
+        color: getOrSetServiceColor(resolvedIdentity),
         durationMs: node.durationMs || 0,
         durationPercent: 0,
         startOffsetMs,
@@ -106,6 +120,7 @@ export function useTraceProcessing(spans: Ref<Span[] | any[]>) {
   const buildSpanTree = (spanList: Span[]): EnrichedSpan[] => {
     if (!spanList || spanList.length === 0) return [];
 
+    console.log("build span tree");
     const spanMap = new Map<string, EnrichedSpan>();
     const rootSpans: EnrichedSpan[] = [];
 
@@ -114,6 +129,8 @@ export function useTraceProcessing(spans: Ref<Span[] | any[]>) {
 
     // First pass: convert to enriched spans
     spanList.forEach((span) => {
+      const resolvedIdentity = resolveSpanIdentity(span);
+      console.log("resolvedIdentity", resolvedIdentity);
       const enriched: EnrichedSpan = {
         ...span,
         depth: 0,
@@ -122,6 +139,8 @@ export function useTraceProcessing(spans: Ref<Span[] | any[]>) {
         isExpanded: true,
         isSelected: false,
         isOnCriticalPath: false,
+        resolvedIdentity,
+        color: getOrSetServiceColor(resolvedIdentity),
         durationMs: span.duration / 1000, // Convert from microseconds to milliseconds
         durationPercent: 0,
         startOffsetMs: (span.start_time - traceStartTime) / 1000000, // Convert from nanoseconds to milliseconds
@@ -214,6 +233,7 @@ export function useTraceProcessing(spans: Ref<Span[] | any[]>) {
     traceId: string,
     spanTree: EnrichedSpan[],
   ): TraceMetadata => {
+    console.log(spanTree);
     const allSpans = flattenSpanTree(spanTree);
 
     if (allSpans.length === 0) {
@@ -317,7 +337,7 @@ export function useTraceProcessing(spans: Ref<Span[] | any[]>) {
         span_count: spanCount,
         total_duration_ms: totalDuration,
         percentage,
-        color: getServiceColor(serviceName),
+        color: getOrSetServiceColor(serviceName),
         has_errors: hasErrors,
         error_count: hasErrors ? metadata.error_spans : 0,
       });
@@ -411,10 +431,12 @@ export function useTraceProcessing(spans: Ref<Span[] | any[]>) {
     if (!spans.value || spans.value.length === 0) return [];
 
     // Check if it's the old tree format (from TraceDetails.vue)
+    console.log(spans.value);
     if (isOldTreeFormat(spans.value)) {
       return flattenOldTreeFormat(spans.value);
     }
 
+    console.log(spanTree.value);
     // Flatten the built span tree
     return flattenSpanTree(spanTree.value);
   });

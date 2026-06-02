@@ -913,6 +913,7 @@ import {
   onBeforeMount,
   nextTick,
   computed,
+  provide,
 } from "vue";
 import { cloneDeep } from "lodash-es";
 import ShareButton from "@/components/common/ShareButton.vue";
@@ -979,6 +980,16 @@ import {
   MessageSquare,
 } from "lucide-vue-next";
 import pipelineService from "@/services/pipelines";
+import {
+  TRACE_SERVICE_DETECTION_KEY,
+  useSpanServiceDetection,
+} from "@/utils/traces/useSpanServiceDetection";
+import type { ServiceDetectionConfig } from "@/ts/interfaces/traces/serviceDetection.types";
+import {
+  useServiceCorrelation,
+  type KeyFieldsConfig,
+} from "@/composables/useServiceCorrelation";
+import { getOrSetServiceColor } from "@/utils/traces/serviceColorRegistry";
 
 // Import FlameGraphView
 const FlameGraphView = defineAsyncComponent(
@@ -1094,6 +1105,10 @@ export default defineComponent({
 
   emits: ["searchQueryUpdated", "close", "spanSelected"],
   setup(props, { emit }) {
+    const serviceDetectionConfig = ref<ServiceDetectionConfig | null>(null);
+    provide(TRACE_SERVICE_DETECTION_KEY, serviceDetectionConfig);
+    const { resolveSpanIdentity } = useSpanServiceDetection(serviceDetectionConfig);
+
     const traceTree: any = ref([]);
     const spanMap: any = ref({});
     const activeTab = ref("waterfall");
@@ -1106,6 +1121,8 @@ export default defineComponent({
       navigateToLogs,
       navigateToCorrelatedLogs,
     } = useTraces();
+
+    const { loadKeyFields } = useServiceCorrelation();
 
     const baseTracePosition: any = ref({});
     const collapseMapping: any = ref({});
@@ -1678,8 +1695,12 @@ export default defineComponent({
       }
     };
 
-    onMounted(() => {
+    onMounted(async () => {
       setupContextProvider();
+
+      const keyFields: KeyFieldsConfig = await loadKeyFields();
+      serviceDetectionConfig.value = keyFields["traces"]?.service_detection ?? null;
+
       const params = router.currentRoute.value.query;
       if (params.span_id) {
         updateSelectedSpan(params.span_id as string);
@@ -2175,7 +2196,7 @@ export default defineComponent({
 
         const span = formattedSpanMap[spanList.value[i].span_id];
 
-        span.style.color = searchObj.meta.serviceColors[span.serviceName];
+        span.style.color = getOrSetServiceColor(span.resolvedIdentity);
 
         span.style.backgroundColor = adjustOpacity(span.style.color, 0.2);
 
@@ -2207,8 +2228,9 @@ export default defineComponent({
       traceTree.value[0].lowestStartTime =
         convertTimeFromNsToUs(lowestStartTime);
       traceTree.value[0].highestEndTime = convertTimeFromNsToUs(highestEndTime);
-      traceTree.value[0].style.color =
-        searchObj.meta.serviceColors[traceTree.value[0].serviceName];
+      traceTree.value[0].style.color = getOrSetServiceColor(
+        traceTree.value[0].resolvedIdentity,
+      );
 
       traceTree.value.forEach((span: any) => {
         addSpansPositions(span, 0);
@@ -2225,6 +2247,8 @@ export default defineComponent({
       buildServiceTree();
       flatSpans.value = useTraceProcessing(
         treeForFlameGraph as any,
+        spanMap as any,
+        serviceDetectionConfig,
       ).flatSpans.value;
 
       // After the tree is built, scroll the pre-selected span into view (e.g.
@@ -2302,15 +2326,16 @@ export default defineComponent({
       ) => {
         maxHeight[depth] =
           maxHeight[depth] === undefined ? 1 : maxHeight[depth] + 1;
-        if (serviceName !== span.serviceName) {
+        const serviceIdentity = span.resolvedIdentity || span.serviceName || 'unknown';
+        if (serviceName !== serviceIdentity) {
           const children: any[] = [];
           currentColumn.push({
-            name: `${span.serviceName} \n (${span.durationMs}ms)`,
+            name: `${serviceIdentity} \n (${span.durationMs}ms)`,
             parent: serviceName,
             duration: span.durationMs,
             children: children,
             itemStyle: {
-              color: searchObj.meta.serviceColors[span.serviceName],
+              color: getOrSetServiceColor(span.resolvedIdentity),
             },
             emphasis: {
               disabled: true,
@@ -2318,7 +2343,7 @@ export default defineComponent({
           });
           if (span.spans && span.spans.length) {
             span.spans.forEach((_span: any) =>
-              getService(_span, children, span.serviceName, depth + 1, height),
+              getService(_span, children, serviceIdentity, depth + 1, height),
             );
           } else {
             if (maxDepth < depth) maxDepth = depth;
@@ -2406,6 +2431,7 @@ export default defineComponent({
         links: JSON.parse(span.links || "[]"),
         genAiUsage: usage,
         genAiCost: cost,
+        resolvedIdentity: resolveSpanIdentity(span),
       };
     };
 

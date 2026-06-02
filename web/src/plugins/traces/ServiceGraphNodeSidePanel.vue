@@ -190,6 +190,27 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                 :data-test="`service-graph-node-panel-tab-${cfg.id}`"
               />
               <OTab
+                v-if="showNetPeerNameTab"
+                name="net-peer-name"
+                label="Net Peer Name"
+                style="text-transform: capitalize"
+                data-test="service-graph-node-panel-tab-net-peer-name"
+              />
+              <OTab
+                v-if="showNetPeerPortTab"
+                name="net-peer-port"
+                label="Net Peer Port"
+                style="text-transform: capitalize"
+                data-test="service-graph-node-panel-tab-net-peer-port"
+              />
+              <OTab
+                v-if="showDbNameTab"
+                name="db-name"
+                label="DB Name"
+                style="text-transform: capitalize"
+                data-test="service-graph-node-panel-tab-db-name"
+              />
+              <OTab
                 name="metrics"
                 label="Metrics"
                 style="text-transform: capitalize"
@@ -505,6 +526,135 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
               </template>
             </OTabPanel>
 
+            <!-- Net Peer Name Tab — breakdown by hostname/IP address -->
+            <OTabPanel
+              v-if="showNetPeerNameTab"
+              name="net-peer-name"
+              class="tw:p-0! panel-section tw:mb-0!"
+              data-test="service-graph-side-panel-net-peer-name"
+            >
+              <div
+                v-if="netPeerNameLoading"
+                class="tw:flex tw:items-center tw:gap-2 tw:py-3 tw:text-sm"
+                style="color: var(--o2-text-secondary)"
+                data-test="service-graph-side-panel-net-peer-name-loading"
+              >
+                <OSpinner size="xs" />
+                <span>Loading...</span>
+              </div>
+              <template v-else>
+                <div
+                  v-if="netPeerNameData.length === 0"
+                  class="tw:text-xs tw:italic tw:py-2 tw:text-center"
+                  style="color: var(--o2-text-secondary)"
+                  data-test="service-graph-side-panel-net-peer-name-empty"
+                >No data found</div>
+                <div v-else class="tw:overflow-hidden tw:rounded" data-test="service-graph-side-panel-net-peer-name-table">
+                  <TenstackTable
+                    :columns="buildEntityTableColumns('peer_name', 'Net Peer Name')"
+                    :rows="sortResourceRows(netPeerNameData.map((row) => ({ peer_name: row.name, requests: row.requestCount, errors: row.errorCount, p75: row.p75Latency, p95: row.p95Latency, p99: row.p99Latency })))"
+                    :sort-by="sortBy" :sort-order="sortOrder" :loading="false"
+                    :default-columns="false" :enable-column-reorder="false" :enable-row-expand="false"
+                    :enable-text-highlight="false" :enable-status-bar="false" :enable-ai-context-button="false"
+                    :row-height="28" @sort-change="handleSortChange"
+                    @click:data-row="(row: any) => navigateToTraces({ resourceFilter: { field: primaryNetPeerAddrField, value: row.peer_name } })"
+                  >
+                    <template #cell-errors="{ item }"><span :class="item.errors > 0 ? 'tw:text-[var(--q-negative)] tw:font-semibold' : ''">{{ item.errors }}</span></template>
+                    <template #cell-p99="{ item }"><span :class="item.p99 > 0 ? 'tw:text-[var(--o2-latency-p99)]' : ''">{{ formatOperationLatency(item.p99) }}</span></template>
+                    <template #cell-p95="{ item }"><span :class="item.p95 > 0 ? 'tw:text-[var(--o2-latency-p95)]' : ''">{{ formatOperationLatency(item.p95) }}</span></template>
+                    <template #cell-p75="{ item }"><span :class="item.p75 > 0 ? 'tw:text-[var(--o2-latency-p75)]' : ''">{{ formatOperationLatency(item.p75) }}</span></template>
+                    <template #empty><div class="tw:text-xs tw:italic tw:py-2 tw:text-center" style="color: var(--o2-text-secondary)">No data found</div></template>
+                  </TenstackTable>
+                </div>
+              </template>
+            </OTabPanel>
+
+            <!-- Net Peer Port Tab — breakdown by port number -->
+            <OTabPanel
+              v-if="showNetPeerPortTab"
+              name="net-peer-port"
+              class="tw:p-0! panel-section tw:mb-0!"
+              data-test="service-graph-side-panel-net-peer-port"
+            >
+              <div
+                v-if="netPeerPortLoading"
+                class="tw:flex tw:items-center tw:gap-2 tw:py-3 tw:text-sm"
+                style="color: var(--o2-text-secondary)"
+                data-test="service-graph-side-panel-net-peer-port-loading"
+              >
+                <OSpinner size="xs" />
+                <span>Loading...</span>
+              </div>
+              <template v-else>
+                <div
+                  v-if="netPeerPortData.length === 0"
+                  class="tw:text-xs tw:italic tw:py-2 tw:text-center"
+                  style="color: var(--o2-text-secondary)"
+                  data-test="service-graph-side-panel-net-peer-port-empty"
+                >No data found</div>
+                <div v-else class="tw:overflow-hidden tw:rounded" data-test="service-graph-side-panel-net-peer-port-table">
+                  <TenstackTable
+                    :columns="buildEntityTableColumns('peer_port', 'Net Peer Port')"
+                    :rows="sortResourceRows(netPeerPortData.map((row) => ({ peer_port: row.name, requests: row.requestCount, errors: row.errorCount, p75: row.p75Latency, p95: row.p95Latency, p99: row.p99Latency })))"
+                    :sort-by="sortBy" :sort-order="sortOrder" :loading="false"
+                    :default-columns="false" :enable-column-reorder="false" :enable-row-expand="false"
+                    :enable-text-highlight="false" :enable-status-bar="false" :enable-ai-context-button="false"
+                    :row-height="28" @sort-change="handleSortChange"
+                    @click:data-row="(row: any) => navigateToTraces({ resourceFilter: { field: primaryNetPeerPortField, value: row.peer_port } })"
+                  >
+                    <template #cell-errors="{ item }"><span :class="item.errors > 0 ? 'tw:text-[var(--q-negative)] tw:font-semibold' : ''">{{ item.errors }}</span></template>
+                    <template #cell-p99="{ item }"><span :class="item.p99 > 0 ? 'tw:text-[var(--o2-latency-p99)]' : ''">{{ formatOperationLatency(item.p99) }}</span></template>
+                    <template #cell-p95="{ item }"><span :class="item.p95 > 0 ? 'tw:text-[var(--o2-latency-p95)]' : ''">{{ formatOperationLatency(item.p95) }}</span></template>
+                    <template #cell-p75="{ item }"><span :class="item.p75 > 0 ? 'tw:text-[var(--o2-latency-p75)]' : ''">{{ formatOperationLatency(item.p75) }}</span></template>
+                    <template #empty><div class="tw:text-xs tw:italic tw:py-2 tw:text-center" style="color: var(--o2-text-secondary)">No data found</div></template>
+                  </TenstackTable>
+                </div>
+              </template>
+            </OTabPanel>
+
+            <!-- DB Name Tab — breakdown by db.name (database / schema / keyspace) -->
+            <OTabPanel
+              v-if="showDbNameTab"
+              name="db-name"
+              class="tw:p-0! panel-section tw:mb-0!"
+              data-test="service-graph-side-panel-db-name"
+            >
+              <div
+                v-if="dbNameLoading"
+                class="tw:flex tw:items-center tw:gap-2 tw:py-3 tw:text-sm"
+                style="color: var(--o2-text-secondary)"
+                data-test="service-graph-side-panel-db-name-loading"
+              >
+                <OSpinner size="xs" />
+                <span>Loading...</span>
+              </div>
+              <template v-else>
+                <div
+                  v-if="dbNameData.length === 0"
+                  class="tw:text-xs tw:italic tw:py-2 tw:text-center"
+                  style="color: var(--o2-text-secondary)"
+                  data-test="service-graph-side-panel-db-name-empty"
+                >No data found</div>
+                <div v-else class="tw:overflow-hidden tw:rounded" data-test="service-graph-side-panel-db-name-table">
+                  <TenstackTable
+                    :columns="buildEntityTableColumns('db_name', 'DB Name')"
+                    :rows="sortResourceRows(dbNameData.map((row) => ({ db_name: row.name, requests: row.requestCount, errors: row.errorCount, p75: row.p75Latency, p95: row.p95Latency, p99: row.p99Latency })))"
+                    :sort-by="sortBy" :sort-order="sortOrder" :loading="false"
+                    :default-columns="false" :enable-column-reorder="false" :enable-row-expand="false"
+                    :enable-text-highlight="false" :enable-status-bar="false" :enable-ai-context-button="false"
+                    :row-height="28" @sort-change="handleSortChange"
+                    @click:data-row="(row: any) => navigateToTraces({ resourceFilter: { field: 'db_name', value: row.db_name } })"
+                  >
+                    <template #cell-errors="{ item }"><span :class="item.errors > 0 ? 'tw:text-[var(--q-negative)] tw:font-semibold' : ''">{{ item.errors }}</span></template>
+                    <template #cell-p99="{ item }"><span :class="item.p99 > 0 ? 'tw:text-[var(--o2-latency-p99)]' : ''">{{ formatOperationLatency(item.p99) }}</span></template>
+                    <template #cell-p95="{ item }"><span :class="item.p95 > 0 ? 'tw:text-[var(--o2-latency-p95)]' : ''">{{ formatOperationLatency(item.p95) }}</span></template>
+                    <template #cell-p75="{ item }"><span :class="item.p75 > 0 ? 'tw:text-[var(--o2-latency-p75)]' : ''">{{ formatOperationLatency(item.p75) }}</span></template>
+                    <template #empty><div class="tw:text-xs tw:italic tw:py-2 tw:text-center" style="color: var(--o2-text-secondary)">No data found</div></template>
+                  </TenstackTable>
+                </div>
+              </template>
+            </OTabPanel>
+
             <!-- Metrics Tab -->
             <OTabPanel
               name="metrics"
@@ -809,6 +959,42 @@ export default defineComponent({
       return escapeSingleQuotes(name);
     };
 
+    // Hoisted before loadDashboard — both are referenced inside it and must be
+    // initialized before the immediate watcher fires loadDashboard during setup.
+    const dbNodeSchemaFields = ref<Set<string>>(new Set());
+    const isDatabaseNode = computed(() => {
+      if (!props.selectedNode || !props.graphData) return false;
+      const edges = props.graphData.edges || [];
+      const outgoing = edges.filter((e: any) => e.from === props.selectedNode.id);
+      const incoming = edges.filter((e: any) => e.to === props.selectedNode.id);
+      return incoming.length > 0 && outgoing.length === 0;
+    });
+
+    // Span filter for CLIENT spans targeting this DB node — used in navigateToTraces
+    // and RED chart queries. Null for regular service nodes.
+    const dbNodeSpanFilter = computed((): string | null => {
+      if (!isDatabaseNode.value || dbNodeSchemaFields.value.size === 0) return null;
+      const sn = buildServiceName();
+      const DB_FIELDS = ["peer_service", "db_system", "db_name"] as const;
+      const present = DB_FIELDS.filter((f) => dbNodeSchemaFields.value.has(f));
+      if (present.length === 0) return null;
+      return `span_kind = '3' AND (${present.map((f) => `${f} = '${sn}'`).join(" OR ")})`;
+    });
+
+    // First available peer-address field in the stream schema — used for row-click
+    // filter on the Net Peer Name tab.
+    const primaryNetPeerAddrField = computed(() => {
+      const PRIORITY = ["net_peer_name", "net_peer_ip", "server_address", "network_peer_address"];
+      return PRIORITY.find((f) => dbNodeSchemaFields.value.has(f)) ?? "net_peer_name";
+    });
+
+    // First available peer-port field in the stream schema — used for row-click
+    // filter on the Net Peer Port tab.
+    const primaryNetPeerPortField = computed(() => {
+      const PRIORITY = ["net_peer_port", "server_port"];
+      return PRIORITY.find((f) => dbNodeSchemaFields.value.has(f)) ?? "net_peer_port";
+    });
+
     const loadDashboard = () => {
       if (!props.selectedNode || props.streamFilter === "all") {
         dashboardData.value = {};
@@ -833,7 +1019,34 @@ export default defineComponent({
       const convertedDashboard = convertDashboardSchemaVersion(
         deepCopy(metrics),
       );
-      const serviceFilter = `service_name = '${serviceName}'`;
+
+      // DB nodes (leaf nodes with only incoming edges) have no service_name of their
+      // own — they appear only in CLIENT spans (span_kind=3) emitted by the calling
+      // service, tagged with peer_service / db_system / db_name. Use those fields to
+      // filter so the Rate, Errors, and Duration charts actually return data.
+      //
+      // dbNodeSchemaFields is populated asynchronously by ensureDbNodeSchema() which
+      // is triggered by the schema pre-fetch watcher. When size > 0 the schema is
+      // ready and we can build the correct filter. When size === 0 (schema not yet
+      // loaded or unavailable) we fall back to service_name so charts still render
+      // immediately. A separate watcher re-calls loadDashboard once the schema loads.
+      let serviceFilter: string;
+      if (isDatabaseNode.value && dbNodeSchemaFields.value.size > 0) {
+        const DB_FIELDS = ["peer_service", "db_system", "db_name"] as const;
+        const presentDbFields = DB_FIELDS.filter((f) =>
+          dbNodeSchemaFields.value.has(f),
+        );
+        if (presentDbFields.length > 0) {
+          const dbConditions = presentDbFields
+            .map((f) => `${f} = '${escapeSingleQuotes(serviceName)}'`)
+            .join(" OR ");
+          serviceFilter = `span_kind = '3' AND (${dbConditions})`;
+        } else {
+          serviceFilter = `service_name = '${serviceName}'`;
+        }
+      } else {
+        serviceFilter = `service_name = '${serviceName}'`;
+      }
 
       convertedDashboard.tabs[0].panels.forEach((panel: any, index) => {
         let whereClause: string;
@@ -1212,6 +1425,14 @@ export default defineComponent({
     });
     const loadingOperations = ref(false);
 
+    // Breakdown tabs state (for database/external nodes only)
+    const netPeerNameData = ref<any[]>([]);
+    const netPeerNameLoading = ref(false);
+    const netPeerPortData = ref<any[]>([]);
+    const netPeerPortLoading = ref(false);
+    const dbNameData = ref<any[]>([]);
+    const dbNameLoading = ref(false);
+
     // Dynamic resource tabs state (replaces per-resource recentNodes/recentPods/loadingNodes/loadingPods)
     const resourceTabData = ref<Record<string, ResourceRow[]>>({});
     const resourceTabLoading = ref<Record<string, boolean>>({});
@@ -1526,9 +1747,56 @@ export default defineComponent({
       },
     ];
 
+    // Computed: Is this node a database/external service?
+    // Such nodes only receive calls (incoming edges) and never call others (no outgoing).
+    // They have no own span instrumentation, so service_name queries return empty.
+    // Fetch and cache the stream schema for the current DB node (shared by all breakdown tabs)
+    const ensureDbNodeSchema = async (): Promise<Set<string>> => {
+      if (dbNodeSchemaFields.value.size > 0) return dbNodeSchemaFields.value;
+      if (!props.streamFilter || props.streamFilter === "all") return new Set();
+      const streamName = props.streamFilter;
+      const orgId = store.state.selectedOrganization.identifier;
+      try {
+        const schemaRes = await streamService.schema(orgId, streamName, "traces");
+        const fields: { name: string }[] =
+          schemaRes.data?.schema || schemaRes.data?.fields || [];
+        dbNodeSchemaFields.value = new Set(fields.map((f: any) => f.name));
+      } catch {
+        return new Set();
+      }
+      return dbNodeSchemaFields.value;
+    };
+
+    // Which breakdown tabs to show — only when the relevant field(s) exist in the stream schema
+    const showNetPeerNameTab = computed(() => {
+      if (!isDatabaseNode.value) return false;
+      const s = dbNodeSchemaFields.value;
+      return (
+        ["net_peer_name", "net_peer_ip", "server_address", "network_peer_address"].some((f) =>
+          s.has(f),
+        ) || [...s].some((f) => f.startsWith("net_peer_") && !f.includes("port"))
+      );
+    });
+
+    const showNetPeerPortTab = computed(() => {
+      if (!isDatabaseNode.value) return false;
+      const s = dbNodeSchemaFields.value;
+      return (
+        ["net_peer_port", "server_port"].some((f) => s.has(f)) ||
+        [...s].some((f) => f.startsWith("net_peer_") && f.includes("port"))
+      );
+    });
+
+    const showDbNameTab = computed(
+      () => isDatabaseNode.value && dbNodeSchemaFields.value.has("db_name"),
+    );
+
     // Computed: Operations table columns
     const operationsTableColumns = computed(() =>
-      buildEntityTableColumns("operation", "Operation"),
+      buildEntityTableColumns(
+        "operation",
+        isDatabaseNode.value ? "DB Operation" : "Operation",
+      ),
     );
 
     // Computed: Operations table rows
@@ -1543,6 +1811,203 @@ export default defineComponent({
         p50: op.p50Latency,
       })),
     );
+
+    // Fetch actual DB operations for database/external nodes.
+    // Databases don't emit their own SERVER spans — the calling service emits a CLIENT
+    // span (span_kind=3) carrying db attributes (peer_service, db_name, db_system) that
+    // identify the target. We check the stream schema first so DataFusion never rejects
+    // the query for a missing column.
+    const fetchDatabaseOperations = async () => {
+      const serviceName = buildServiceName();
+      const streamName = props.streamFilter || "default";
+      const orgId = store.state.selectedOrganization.identifier;
+
+      // Resolve which db-identifier columns actually exist in this stream
+      let schemaFieldSet = new Set<string>();
+      try {
+        const schemaRes = await streamService.schema(orgId, streamName, "traces");
+        const fields: { name: string }[] =
+          schemaRes.data?.schema || schemaRes.data?.fields || [];
+        schemaFieldSet = new Set(fields.map((f: any) => f.name));
+      } catch {
+        return; // Schema unavailable — leave operations list empty
+      }
+
+      const DB_FIELDS = ["peer_service", "db_system", "db_name"] as const;
+      const presentFields = DB_FIELDS.filter((f) => schemaFieldSet.has(f));
+      if (presentFields.length === 0) return; // No db-identifier fields in schema
+
+      const dbFilter = presentFields
+        .map((f) => `${f} = '${escapeSingleQuotes(serviceName)}'`)
+        .join(" OR ");
+
+      const sql = `SELECT operation_name, count(*) as request_count, count(*) FILTER (WHERE span_status = 'ERROR') as error_count, approx_percentile_cont(duration, 0.50) as p50_latency, approx_percentile_cont(duration, 0.75) as p75_latency, approx_percentile_cont(duration, 0.95) as p95_latency, approx_percentile_cont(duration, 0.99) as p99_latency FROM "${streamName}" WHERE span_kind = '3' AND (${dbFilter}) GROUP BY operation_name ORDER BY request_count DESC`;
+
+      try {
+        const response = await searchService.search({
+          org_identifier: orgId,
+          query: {
+            query: {
+              sql,
+              start_time: props.timeRange.startTime,
+              end_time: props.timeRange.endTime,
+              from: 0,
+              size: 100,
+            },
+          },
+          page_type: "traces",
+        });
+
+        if (response.data?.hits?.length > 0) {
+          recentOperations.value = response.data.hits.map((op: any) => ({
+            name: op.operation_name || "unknown",
+            requestCount: op.request_count || 0,
+            errorCount: op.error_count || 0,
+            p50Latency: op.p50_latency || 0,
+            p75Latency: op.p75_latency || 0,
+            p95Latency: op.p95_latency || 0,
+            p99Latency: op.p99_latency || 0,
+          }));
+        }
+      } catch (err) {
+        console.warn("[ServiceGraph] DB operations query failed:", err);
+      }
+    };
+
+    // Shared guard + dbFilter builder for all DB breakdown tabs
+    const buildDbBreakdownContext = async (loadingRef: { value: boolean }) => {
+      if (!props.selectedNode || !props.visible || props.streamFilter === "all") return null;
+      if (!isDatabaseNode.value) return null;
+      if (!props.timeRange?.startTime || !props.timeRange?.endTime) return null;
+      const serviceName = buildServiceName();
+      if (!serviceName) return null;
+
+      loadingRef.value = true;
+      const schemaFieldSet = await ensureDbNodeSchema();
+      if (schemaFieldSet.size === 0) { loadingRef.value = false; return null; }
+
+      const DB_FIELDS = ["peer_service", "db_system", "db_name"] as const;
+      const presentDbFields = DB_FIELDS.filter((f) => schemaFieldSet.has(f));
+      if (presentDbFields.length === 0) { loadingRef.value = false; return null; }
+
+      return {
+        serviceName,
+        streamName: props.streamFilter,
+        orgId: store.state.selectedOrganization.identifier,
+        schemaFieldSet,
+        dbFilter: presentDbFields
+          .map((f) => `${f} = '${escapeSingleQuotes(serviceName)}'`)
+          .join(" OR "),
+      };
+    };
+
+    // Shared response mapper for all breakdown tabs
+    const mapBreakdownHits = (hits: any[], valueKey = "breakdown_value") =>
+      hits.map((row: any) => ({
+        name: row[valueKey] ?? "unknown",
+        requestCount: row.request_count || 0,
+        errorCount: row.error_count || 0,
+        p75Latency: row.p75_latency || 0,
+        p95Latency: row.p95_latency || 0,
+        p99Latency: row.p99_latency || 0,
+      }));
+
+    // Shared SQL runner for breakdown tabs
+    const runBreakdownQuery = async (
+      sql: string,
+      orgId: string,
+      streamName: string,
+    ) => {
+      const response = await searchService.search({
+        org_identifier: orgId,
+        query: {
+          query: {
+            sql,
+            start_time: props.timeRange.startTime,
+            end_time: props.timeRange.endTime,
+            from: 0,
+            size: 100,
+          },
+        },
+        page_type: "traces",
+      });
+      return (response.data?.hits as any[]) || [];
+    };
+
+    // Tab: Net Peer Name — breakdown by hostname/IP (address-only, no port)
+    const fetchNetPeerNameBreakdown = async () => {
+      const ctx = await buildDbBreakdownContext(netPeerNameLoading);
+      if (!ctx) return;
+      netPeerNameData.value = [];
+
+      const ADDR_PRIORITY = [
+        "net_peer_name", "net_peer_ip", "server_address", "network_peer_address",
+      ];
+      const addrFields = [
+        ...ADDR_PRIORITY.filter((f) => ctx.schemaFieldSet.has(f)),
+        ...[...ctx.schemaFieldSet]
+          .filter((f) => f.startsWith("net_peer_") && !f.includes("port") && !ADDR_PRIORITY.includes(f))
+          .sort(),
+      ];
+      if (addrFields.length === 0) { netPeerNameLoading.value = false; return; }
+      const addrExpr = addrFields.length === 1 ? addrFields[0] : `COALESCE(${addrFields.join(", ")})`;
+
+      try {
+        const sql = `SELECT ${addrExpr} as breakdown_value, count(*) as request_count, count(*) FILTER (WHERE span_status = 'ERROR') as error_count, approx_percentile_cont(duration, 0.75) as p75_latency, approx_percentile_cont(duration, 0.95) as p95_latency, approx_percentile_cont(duration, 0.99) as p99_latency FROM "${ctx.streamName}" WHERE span_kind = '3' AND (${ctx.dbFilter}) AND ${addrExpr} IS NOT NULL GROUP BY ${addrExpr} ORDER BY request_count DESC`;
+        const hits = await runBreakdownQuery(sql, ctx.orgId, ctx.streamName);
+        netPeerNameData.value = mapBreakdownHits(hits);
+      } catch (err) {
+        console.warn("[ServiceGraph] Net peer name breakdown failed:", err);
+      } finally {
+        netPeerNameLoading.value = false;
+      }
+    };
+
+    // Tab: Net Peer Port — breakdown by port number
+    const fetchNetPeerPortBreakdown = async () => {
+      const ctx = await buildDbBreakdownContext(netPeerPortLoading);
+      if (!ctx) return;
+      netPeerPortData.value = [];
+
+      const PORT_PRIORITY = ["net_peer_port", "server_port"];
+      const portFields = [
+        ...PORT_PRIORITY.filter((f) => ctx.schemaFieldSet.has(f)),
+        ...[...ctx.schemaFieldSet]
+          .filter((f) => f.startsWith("net_peer_") && f.includes("port") && !PORT_PRIORITY.includes(f))
+          .sort(),
+      ];
+      if (portFields.length === 0) { netPeerPortLoading.value = false; return; }
+      const portExpr = portFields.length === 1 ? portFields[0] : `COALESCE(${portFields.join(", ")})`;
+
+      try {
+        const sql = `SELECT CAST(${portExpr} AS VARCHAR) as breakdown_value, count(*) as request_count, count(*) FILTER (WHERE span_status = 'ERROR') as error_count, approx_percentile_cont(duration, 0.75) as p75_latency, approx_percentile_cont(duration, 0.95) as p95_latency, approx_percentile_cont(duration, 0.99) as p99_latency FROM "${ctx.streamName}" WHERE span_kind = '3' AND (${ctx.dbFilter}) AND ${portExpr} IS NOT NULL GROUP BY ${portExpr} ORDER BY request_count DESC`;
+        const hits = await runBreakdownQuery(sql, ctx.orgId, ctx.streamName);
+        netPeerPortData.value = mapBreakdownHits(hits);
+      } catch (err) {
+        console.warn("[ServiceGraph] Net peer port breakdown failed:", err);
+      } finally {
+        netPeerPortLoading.value = false;
+      }
+    };
+
+    // Tab: DB Name — breakdown by db.name (database/schema/keyspace)
+    const fetchDbNameBreakdown = async () => {
+      const ctx = await buildDbBreakdownContext(dbNameLoading);
+      if (!ctx) return;
+      dbNameData.value = [];
+
+      if (!ctx.schemaFieldSet.has("db_name")) { dbNameLoading.value = false; return; }
+
+      try {
+        const sql = `SELECT db_name as breakdown_value, count(*) as request_count, count(*) FILTER (WHERE span_status = 'ERROR') as error_count, approx_percentile_cont(duration, 0.75) as p75_latency, approx_percentile_cont(duration, 0.95) as p95_latency, approx_percentile_cont(duration, 0.99) as p99_latency FROM "${ctx.streamName}" WHERE span_kind = '3' AND (${ctx.dbFilter}) AND db_name IS NOT NULL GROUP BY db_name ORDER BY request_count DESC`;
+        const hits = await runBreakdownQuery(sql, ctx.orgId, ctx.streamName);
+        dbNameData.value = mapBreakdownHits(hits);
+      } catch (err) {
+        console.warn("[ServiceGraph] DB name breakdown failed:", err);
+      } finally {
+        dbNameLoading.value = false;
+      }
+    };
 
     // Fetch aggregated operations (grouped by operation_name with percentiles)
     const fetchAggregatedOperations = async () => {
@@ -1571,7 +2036,7 @@ export default defineComponent({
           page_type: "traces",
         });
 
-        if (response.data && response.data.hits) {
+        if (response.data?.hits?.length > 0) {
           recentOperations.value = response.data.hits.map((op: any) => ({
             name: op.operation_name || "unknown",
             requestCount: op.request_count || 0,
@@ -1581,6 +2046,11 @@ export default defineComponent({
             p95Latency: op.p95_latency || 0,
             p99Latency: op.p99_latency || 0,
           }));
+        } else if (isDatabaseNode.value) {
+          // No spans for this service_name — this is a database/external node.
+          // Query CLIENT spans in the trace stream that targeted this service via
+          // db attributes (peer_service, db_name, db_system).
+          await fetchDatabaseOperations();
         }
       } catch (error) {
         console.error("Failed to fetch aggregated operations:", error);
@@ -1867,6 +2337,12 @@ export default defineComponent({
           fetchResourceData(config);
         }
         if (activeTab.value === "metrics") fetchMetricsCorrelation();
+        if (activeTab.value === "net-peer-name" && !netPeerNameData.value.length)
+          fetchNetPeerNameBreakdown();
+        if (activeTab.value === "net-peer-port" && !netPeerPortData.value.length)
+          fetchNetPeerPortBreakdown();
+        if (activeTab.value === "db-name" && !dbNameData.value.length)
+          fetchDbNameBreakdown();
       },
     );
 
@@ -1881,6 +2357,25 @@ export default defineComponent({
       { immediate: true },
     );
 
+    // Pre-fetch stream schema when a DB node becomes active so breakdown tab visibility
+    // updates immediately rather than waiting for the user to click each tab.
+    watch(
+      () => isDatabaseNode.value && props.visible && props.streamFilter !== "all",
+      (shouldFetch) => { if (shouldFetch) ensureDbNodeSchema(); },
+      { immediate: true },
+    );
+
+    // Once the DB node schema finishes loading, re-run loadDashboard so the RED charts
+    // switch from the initial service_name fallback filter to the correct DB filter.
+    watch(
+      () => dbNodeSchemaFields.value,
+      (schema) => {
+        if (schema.size > 0 && isDatabaseNode.value && props.visible && props.selectedNode) {
+          loadDashboard();
+        }
+      },
+    );
+
     // Reset resource tab data, local filters, and go back to operations tab when node or stream changes
     watch(
       () => [props.selectedNode?.id, props.streamFilter],
@@ -1893,6 +2388,13 @@ export default defineComponent({
         metricsCorrelationData.value = null;
         metricsCorrelationError.value = null;
         metricsCorrelationLoaded.value = false;
+        dbNodeSchemaFields.value = new Set();
+        netPeerNameData.value = [];
+        netPeerNameLoading.value = false;
+        netPeerPortData.value = [];
+        netPeerPortLoading.value = false;
+        dbNameData.value = [];
+        dbNameLoading.value = false;
         activeTab.value = "operations";
         localRangeFilters.value.clear();
         rangeFiltersVersion.value++;
@@ -1919,6 +2421,9 @@ export default defineComponent({
           props.selectedNode?.name ||
           props.selectedNode?.label ||
           props.selectedNode?.id,
+        // For DB nodes, the correct filter targets CLIENT spans via peer_service /
+        // db_system / db_name instead of service_name. Index.vue uses this when set.
+        dbSpanFilter: dbNodeSpanFilter.value,
         operationName: params.operationName,
         nodeName: params.nodeName,
         podName: params.podName,
@@ -2056,6 +2561,7 @@ export default defineComponent({
     return {
       t,
       serviceMetrics,
+      isDatabaseNode,
       serviceHealth,
       isAllStreamsSelected,
       formatNumber,
@@ -2112,7 +2618,19 @@ export default defineComponent({
       handleSortChange,
       sortResourceRows,
       formatOperationLatency,
-      isDurationColumn
+      isDurationColumn,
+      // DB breakdown tabs
+      showNetPeerNameTab,
+      showNetPeerPortTab,
+      showDbNameTab,
+      netPeerNameData,
+      netPeerNameLoading,
+      netPeerPortData,
+      netPeerPortLoading,
+      dbNameData,
+      dbNameLoading,
+      primaryNetPeerAddrField,
+      primaryNetPeerPortField,
     };
   },
 });

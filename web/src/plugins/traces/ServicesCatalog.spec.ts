@@ -162,6 +162,16 @@ vi.mock("@/composables/useStreamingSearch", () => ({
 }));
 
 // ---------------------------------------------------------------------------
+// Mock useServiceCorrelation composable for service detection config loading
+// ---------------------------------------------------------------------------
+const mockLoadKeyFields = vi.fn();
+vi.mock("@/composables/useServiceCorrelation", () => ({
+  useServiceCorrelation: () => ({
+    loadKeyFields: mockLoadKeyFields,
+  }),
+}));
+
+// ---------------------------------------------------------------------------
 // Mock useStreams composable
 // ---------------------------------------------------------------------------
 const mockGetStreams = vi.fn().mockResolvedValue({ list: [] });
@@ -169,6 +179,17 @@ vi.mock("@/composables/useStreams", () => ({
   default: () => ({
     getStreams: mockGetStreams,
   }),
+}));
+
+// ---------------------------------------------------------------------------
+// Mock stream service for schema checking
+// ---------------------------------------------------------------------------
+import streamService from "@/services/stream";
+
+vi.mock("@/services/stream", () => ({
+  default: {
+    schema: vi.fn()
+  }
 }));
 
 // ---------------------------------------------------------------------------
@@ -1889,6 +1910,129 @@ describe("ServicesCatalog", () => {
         );
         expect(decodedSql).toContain('FROM "production-stream"');
       });
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // Schema Checking
+  // -----------------------------------------------------------------------
+  describe("Schema Checking", () => {
+    it("should check stream schema and return available fields", async () => {
+      const mockSchema = {
+        data: {
+          schema: [
+            { name: "service_name" },
+            { name: "span_kind" },
+            { name: "db_system" },
+            { name: "db_name" }
+          ]
+        }
+      };
+
+      vi.mocked(streamService.schema).mockResolvedValueOnce(mockSchema);
+
+      wrapper = mountServicesCatalog();
+      await flushPromises();
+
+      const result = await wrapper.vm.checkStreamSchema("test_stream");
+      const expectedFields = new Set(["service_name", "span_kind", "db_system", "db_name"]);
+
+      expect(result).toEqual(expectedFields);
+      expect(streamService.schema).toHaveBeenCalledWith("test-org", "test_stream", "traces");
+    });
+
+    it("should handle schema API error gracefully", async () => {
+      vi.mocked(streamService.schema).mockRejectedValueOnce(new Error("Schema API error"));
+
+      wrapper = mountServicesCatalog();
+      await flushPromises();
+
+      const result = await wrapper.vm.checkStreamSchema("test_stream");
+
+      expect(result).toEqual(new Set());
+      expect(streamService.schema).toHaveBeenCalledWith("test-org", "test_stream", "traces");
+    });
+
+    it("should handle schema with fields property instead of schema", async () => {
+      const mockSchema = {
+        data: {
+          fields: [
+            { name: "service_name" },
+            { name: "operation_name" }
+          ]
+        }
+      };
+
+      vi.mocked(streamService.schema).mockResolvedValueOnce(mockSchema);
+
+      wrapper = mountServicesCatalog();
+      await flushPromises();
+
+      const result = await wrapper.vm.checkStreamSchema("test_stream");
+      const expectedFields = new Set(["service_name", "operation_name"]);
+
+      expect(result).toEqual(expectedFields);
+    });
+
+    it("should handle empty schema response", async () => {
+      const mockSchema = {
+        data: {}
+      };
+
+      vi.mocked(streamService.schema).mockResolvedValueOnce(mockSchema);
+
+      wrapper = mountServicesCatalog();
+      await flushPromises();
+
+      const result = await wrapper.vm.checkStreamSchema("test_stream");
+
+      expect(result).toEqual(new Set());
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // Service Detection Config Loading
+  // -----------------------------------------------------------------------
+  describe("Service Detection Config Loading", () => {
+    it("should load service detection config from keyFields", async () => {
+      const mockServiceDetectionConfig = {
+        server_kinds: ["1", "2"],
+        rules: [
+          { attributes: ["db_system"], sub_attributes: ["db_name"] }
+        ]
+      };
+
+      mockLoadKeyFields.mockResolvedValueOnce({
+        traces: { service_detection: mockServiceDetectionConfig }
+      });
+
+      wrapper = mountServicesCatalog();
+      await flushPromises();
+
+      expect(mockLoadKeyFields).toHaveBeenCalled();
+      expect(wrapper.vm.serviceDetectionConfig).toEqual(mockServiceDetectionConfig);
+    });
+
+    it("should handle missing service detection config gracefully", async () => {
+      mockLoadKeyFields.mockResolvedValueOnce({
+        traces: {}
+      });
+
+      wrapper = mountServicesCatalog();
+      await flushPromises();
+
+      expect(mockLoadKeyFields).toHaveBeenCalled();
+      expect(wrapper.vm.serviceDetectionConfig).toBeNull();
+    });
+
+    it("should handle loadKeyFields error gracefully", async () => {
+      mockLoadKeyFields.mockRejectedValueOnce(new Error("Failed to load"));
+
+      wrapper = mountServicesCatalog();
+      await flushPromises();
+
+      expect(mockLoadKeyFields).toHaveBeenCalled();
+      expect(wrapper.vm.serviceDetectionConfig).toBeNull();
     });
   });
 });
