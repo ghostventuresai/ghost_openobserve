@@ -1,4 +1,4 @@
-﻿<!-- Copyright 2026 OpenObserve Inc.
+<!-- Copyright 2026 OpenObserve Inc.
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU Affero General Public License as published by
@@ -79,6 +79,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                     size="icon-sm"
                     :title="t('function.updateTitle')"
                     data-test="function-list-edit-function-btn"
+                    data-row-action="edit"
                     @click="showAddUpdateFn({ row })"
                     icon-left="edit"
                   />
@@ -87,6 +88,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                     size="icon-sm"
                     :title="t('function.delete')"
                     data-test="function-list-delete-function-btn"
+                    data-row-action="delete"
                     @click="showDeleteDialogFn({ row })"
                     icon-left="delete"
                   />
@@ -95,6 +97,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                     size="icon-sm"
                     icon-left="account-tree"
                     :title="'Associated Pipelines'"
+                    data-row-action="view"
                     @click="getAssociatedPipelines({ row })"
                   />
                 </div>
@@ -204,6 +207,8 @@ import OSearchInput from "@/lib/forms/SearchInput/OSearchInput.vue";
 import OTooltip from "@/lib/overlay/Tooltip/OTooltip.vue";
 import OCheckbox from "@/lib/forms/Checkbox/OCheckbox.vue";
 import { toast } from "@/lib/feedback/Toast/useToast";
+import { useShortcutScope } from "@/lib/vue-shortcut-manager";
+import { isInputFocused, useShortcutsWithMac } from "@/utils/keyboardShortcuts";
 
 export default defineComponent({
   name: "functionList",
@@ -558,7 +563,7 @@ export default defineComponent({
       resultTotal.value = newVisibleRows.length;
     }, { immediate: true });
 
-    
+
     const openBulkDeleteDialog = () => {
       confirmBulkDelete.value = true;
     };
@@ -646,6 +651,32 @@ export default defineComponent({
       confirmBulkDelete.value = false;
     };
 
+
+
+    // ── Keyboard shortcuts ────────────────────────────────────────────────
+    useShortcutScope("functions");
+    useShortcutsWithMac([
+      {
+        key: "n",
+        scope: "functions",
+        description: "shortcuts.actions.functionsAdd",
+        handler: () => { if (!isInputFocused()) showAddUpdateFn({}); },
+      },
+      {
+        key: "r",
+        scope: "functions",
+        description: "shortcuts.actions.functionsRefresh",
+        handler: () => { if (!isInputFocused()) getJSTransforms(); },
+      },
+      {
+        key: "/",
+        scope: "functions",
+        description: "shortcuts.actions.focusSearch",
+        handler: () => {
+          (document.querySelector('[data-test="functions-list-search-input"] input') as HTMLInputElement)?.focus();
+        },
+      },
+    ]);
     return {
       t,
       store,

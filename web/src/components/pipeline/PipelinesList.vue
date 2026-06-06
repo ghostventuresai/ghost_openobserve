@@ -1,4 +1,4 @@
-﻿<!-- Copyright 2026 OpenObserve Inc.
+<!-- Copyright 2026 OpenObserve Inc.
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU Affero General Public License as published by
@@ -172,6 +172,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
               <div class="tw:flex tw:items-center actions-container">
                 <OButton
                   :data-test="`pipeline-list-${row.name}-pause-start-action`"
+                  :data-row-action="row.enabled ? 'pause' : 'resume'"
                   variant="ghost"
                   size="icon-sm"
                   :title="row.enabled ? t('alerts.pause') : t('alerts.start')"
@@ -180,6 +181,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                 />
                 <OButton
                   :data-test="`pipeline-list-${row.name}-view-pipeline`"
+                  data-row-action="view"
                   variant="ghost"
                   size="icon-sm"
                   :title="t('pipeline.view')"
@@ -193,6 +195,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                 </OButton>
                 <OButton
                   :data-test="`pipeline-list-${row.name}-update-pipeline`"
+                  data-row-action="edit"
                   variant="ghost"
                   size="icon-sm"
                   @click.stop="editPipeline(row)"
@@ -497,6 +500,8 @@ import OSearchInput from "@/lib/forms/SearchInput/OSearchInput.vue";
 import OTooltip from "@/lib/overlay/Tooltip/OTooltip.vue";
 
 import { toast } from "@/lib/feedback/Toast/useToast";
+import { useShortcutScope } from "@/lib/vue-shortcut-manager";
+import { isInputFocused, useShortcutsWithMac } from "@/utils/keyboardShortcuts";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -1218,6 +1223,37 @@ const onBackfillSuccess = (jobId: string) => {
   // Navigate to backfill jobs page after successful creation
   goToBackfillJobs();
 };
+
+// ── Keyboard shortcuts ────────────────────────────────────────────────────
+useShortcutScope("pipelines");
+useShortcutsWithMac([
+  {
+    key: "n",
+    scope: "pipelines",
+    description: "shortcuts.actions.pipelinesAdd",
+    handler: () => { if (!isInputFocused()) routeToAddPipeline(); },
+  },
+  {
+    key: "i",
+    scope: "pipelines",
+    description: "shortcuts.actions.pipelinesImport",
+    handler: () => { if (!isInputFocused()) routeToImportPipeline(); },
+  },
+  {
+    key: "r",
+    scope: "pipelines",
+    description: "shortcuts.actions.pipelinesRefresh",
+    handler: () => { if (!isInputFocused()) getPipelines(); },
+  },
+  {
+    key: "/",
+    scope: "pipelines",
+    description: "shortcuts.actions.focusSearch",
+    handler: () => {
+      (document.querySelector('[data-test="pipeline-list-search-input"] input') as HTMLInputElement)?.focus();
+    },
+  },
+]);
 </script>
 <style lang="scss" scoped>
 .expanded-content {

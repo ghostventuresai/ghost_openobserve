@@ -68,6 +68,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
             <div class="tw:flex tw:items-center tw:justify-center">
               <OButton
                 :data-test="`iam-groups-edit-${row.group_name}-role-icon`"
+                data-row-action="edit"
                 variant="ghost"
                 size="icon-sm"
                 :title="t('common.edit')"
@@ -77,6 +78,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
               </OButton>
               <OButton
                 :data-test="`iam-groups-delete-${row.group_name}-role-icon`"
+                data-row-action="delete"
                 variant="ghost"
                 size="icon-sm"
                 :title="t('common.delete')"
@@ -145,6 +147,8 @@ import { useReo } from "@/services/reodotdev_analytics";
 import OIcon from "@/lib/core/Icon/OIcon.vue";
 
 import { toast } from "@/lib/feedback/Toast/useToast";
+import { useShortcutScope } from "@/lib/vue-shortcut-manager";
+import { isInputFocused, useShortcutsWithMac } from "@/utils/keyboardShortcuts";
 
 const showAddGroup = ref(false);
 
@@ -342,9 +346,33 @@ const bulkDeleteUserGroups = async () => {
         variant: "error",
       });
     }
-    confirmBulkDelete.value = false;
   }
 };
+
+// ── Keyboard shortcuts ────────────────────────────────────────────────────
+useShortcutScope("iam-groups");
+useShortcutsWithMac([
+  {
+    key: "n",
+    scope: "iam-groups",
+    description: "shortcuts.actions.iamGroupsAdd",
+    handler: () => { if (!isInputFocused()) addGroup(); },
+  },
+  {
+    key: "r",
+    scope: "iam-groups",
+    description: "shortcuts.actions.iamGroupsRefresh",
+    handler: () => { if (!isInputFocused()) setupGroups(); },
+  },
+  {
+    key: "/",
+    scope: "iam-groups",
+    description: "shortcuts.actions.focusSearch",
+    handler: () => {
+      (document.querySelector('[data-test="iam-groups-search-input"] input') as HTMLInputElement)?.focus();
+    },
+  },
+]);
 
 </script>
 

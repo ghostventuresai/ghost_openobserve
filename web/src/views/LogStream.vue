@@ -1,4 +1,4 @@
-﻿<!-- Copyright 2026 OpenObserve Inc.
+<!-- Copyright 2026 OpenObserve Inc.
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU Affero General Public License as published by
@@ -139,6 +139,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                 icon-left="search"
                 :title="t('logStream.explore')"
                 data-test="log-stream-explore-btn"
+                data-row-action="view"
                 variant="ghost"
                 size="icon-sm"
                 @click="exploreStream({ row })"
@@ -147,6 +148,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                 icon-left="description"
                 :title="t('logStream.schemaHeader')"
                 data-test="log-stream-schema-btn"
+                data-row-action="view"
                 variant="ghost"
                 size="icon-sm"
                 @click="listSchema({ row })"
@@ -155,6 +157,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                 icon-left="delete"
                 :title="t('logStream.delete')"
                 data-test="log-stream-delete-btn"
+                data-row-action="delete"
                 variant="ghost-destructive"
                 size="icon-sm"
                 @click="confirmDeleteAction({ row })"
@@ -294,6 +297,8 @@ import { useReo } from "@/services/reodotdev_analytics";
 import OSearchInput from "@/lib/forms/SearchInput/OSearchInput.vue";
 import OCheckbox from "@/lib/forms/Checkbox/OCheckbox.vue";
 import { toast } from "@/lib/feedback/Toast/useToast";
+import { useShortcutScope } from "@/lib/vue-shortcut-manager";
+import { isInputFocused, useShortcutsWithMac } from "@/utils/keyboardShortcuts";
 export default defineComponent({
   name: "PageLogStream",
   components: {
@@ -838,6 +843,33 @@ export default defineComponent({
       streamActiveTab.value = tab;
       onChangeStreamFilter(tab);
     };
+
+
+
+    // ── Keyboard shortcuts ────────────────────────────────────────────────
+    useShortcutScope("streams");
+    useShortcutsWithMac([
+      {
+        key: "n",
+        scope: "streams",
+        description: "shortcuts.actions.streamsAdd",
+        handler: () => { if (!isInputFocused()) addStream(); },
+      },
+      {
+        key: "r",
+        scope: "streams",
+        description: "shortcuts.actions.streamsRefresh",
+        handler: () => { if (!isInputFocused()) getLogStream(true); },
+      },
+      {
+        key: "/",
+        scope: "streams",
+        description: "shortcuts.actions.focusSearch",
+        handler: () => {
+          (document.querySelector('[data-test="streams-search-stream-input"] input') as HTMLInputElement)?.focus();
+        },
+      },
+    ]);
     return {
       t,
       router,
