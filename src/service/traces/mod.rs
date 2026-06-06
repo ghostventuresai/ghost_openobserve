@@ -87,6 +87,21 @@ const PARENT_SPAN_ID: &str = "reference.parent_span_id";
 const PARENT_TRACE_ID: &str = "reference.parent_trace_id";
 const REF_TYPE: &str = "reference.ref_type";
 const BLOCK_FIELDS: [&str; 4] = ["_timestamp", "duration", "start_time", "end_time"];
+const RESERVED_SPAN_FIELDS: [&str; 13] = [
+    "trace_id",
+    "span_id",
+    "flags",
+    "span_status",
+    "span_kind",
+    "operation_name",
+    "start_time",
+    "end_time",
+    "duration",
+    "service_name",
+    "events",
+    "links",
+    TIMESTAMP_COL_NAME,
+];
 // ref https://opentelemetry.io/docs/specs/otel/trace/api/#retrieving-the-traceid-and-spanid
 const SPAN_ID_BYTES_COUNT: usize = 8;
 const TRACE_ID_BYTES_COUNT: usize = 16;
@@ -127,6 +142,40 @@ fn normalize_llm_field_types(record_val: &mut Map<String, json::Value>) {
                     .unwrap_or_else(|| json::Number::from_f64(0.0).unwrap()),
             );
         }
+    }
+}
+
+fn normalized_trace_key(key: &str) -> String {
+    let mut key = key.to_string();
+    flatten::format_key(&mut key);
+    key
+}
+
+fn span_attribute_key(raw_key: String, service_att_map: &HashMap<String, json::Value>) -> String {
+    let normalized_key = normalized_trace_key(&raw_key);
+    let collides_with_reserved = BLOCK_FIELDS.contains(&raw_key.as_str())
+        || RESERVED_SPAN_FIELDS.contains(&normalized_key.as_str());
+    let collides_with_resource = service_att_map
+        .keys()
+        .any(|service_key| normalized_trace_key(service_key) == normalized_key);
+
+    if collides_with_reserved || collides_with_resource {
+        format!("attr_{raw_key}")
+    } else {
+        raw_key
+    }
+}
+
+fn resource_attribute_key(raw_key: String) -> String {
+    let service_key = format!("{SERVICE}_{raw_key}");
+    let normalized_key = normalized_trace_key(&service_key);
+
+    if BLOCK_FIELDS.contains(&service_key.as_str())
+        || RESERVED_SPAN_FIELDS.contains(&normalized_key.as_str())
+    {
+        format!("{SERVICE}_attr_{raw_key}")
+    } else {
+        service_key
     }
 }
 
@@ -320,10 +369,8 @@ pub async fn handle_otlp_request(
                         }
                     }
                 } else {
-                    service_att_map.insert(
-                        format!("{}_{}", SERVICE, res_attr.key),
-                        get_val(&res_attr.value.as_ref()),
-                    );
+                    let key = resource_attribute_key(res_attr.key);
+                    service_att_map.insert(key, get_val(&res_attr.value.as_ref()));
                 }
             }
         }
@@ -362,10 +409,7 @@ pub async fn handle_otlp_request(
                 let end_time: u64 = span.end_time_unix_nano;
                 let mut span_att_map: HashMap<String, json::Value> = HashMap::new();
                 for span_att in span.attributes {
-                    let mut key = span_att.key;
-                    if BLOCK_FIELDS.contains(&key.as_str()) {
-                        key = format!("attr_{key}");
-                    }
+                    let key = span_attribute_key(span_att.key, &service_att_map);
                     span_att_map.insert(key, get_val(&span_att.value.as_ref()));
                 }
 
@@ -1906,13 +1950,114 @@ mod tests {
         // Test non-service.name attribute (should get service_ prefix)
         if attr_key != super::SERVICE_NAME {
             service_att_map.insert(
-                format!("{}_{}", super::SERVICE, attr_key),
+                super::resource_attribute_key(attr_key.to_string()),
                 attr_value.clone(),
             );
         }
 
         assert!(service_att_map.contains_key("service_version"));
         assert_eq!(service_att_map.get("service_version").unwrap(), "1.0.0");
+    }
+
+    #[test]
+    fn test_resource_attribute_key_preserves_canonical_service_name() {
+        let key = super::resource_attribute_key("name".to_string());
+
+        assert_eq!(key, "service_attr_name");
+    }
+
+    #[test]
+    fn test_span_attribute_key_preserves_resource_service_name() {
+        use std::collections::HashMap;
+
+        use config::utils::json;
+
+        let mut service_att_map: HashMap<String, json::Value> = HashMap::new();
+        service_att_map.insert(super::SERVICE_NAME.to_string(), json!("serviceA"));
+
+        let key = super::span_attribute_key(
+            "service_name".to_string(),
+            &service_att_map,
+        );
+
+        assert_eq!(key, "attr_service_name");
+    }
+
+    #[test]
+    fn test_span_attribute_key_preserves_resource_fields_after_normalization() {
+        use std::collections::HashMap;
+
+        use config::utils::json;
+
+        let mut service_att_map: HashMap<String, json::Value> = HashMap::new();
+        service_att_map.insert("service.version".to_string(), json!("1.0.0"));
+
+        let key = super::span_attribute_key(
+            "service_version".to_string(),
+            &service_att_map,
+        );
+
+        assert_eq!(key, "attr_service_version");
+    }
+
+    #[test]
+    fn test_span_attribute_key_allows_non_colliding_attributes() {
+        let service_att_map = std::collections::HashMap::new();
+
+        let key = super::span_attribute_key(
+            "http.method".to_string(),
+            &service_att_map,
+        );
+
+        assert_eq!(key, "http.method");
+    }
+
+    #[test]
+    fn test_service_name_collisions_preserve_canonical_service_name() {
+        use std::collections::HashMap;
+
+        use config::utils::{flatten, json};
+
+        use crate::common::meta::traces::Span;
+
+        let mut service_att_map: HashMap<String, json::Value> = HashMap::new();
+        service_att_map.insert(super::SERVICE_NAME.to_string(), json!("my.service1"));
+        service_att_map.insert(
+            super::resource_attribute_key("name".to_string()),
+            json!("my.service2"),
+        );
+
+        let mut span_att_map: HashMap<String, json::Value> = HashMap::new();
+        span_att_map.insert(
+            super::span_attribute_key("service_name".to_string(), &service_att_map),
+            json!("my.service3"),
+        );
+
+        let local_val = Span {
+            trace_id: "5b8efff798038103d269b633813fc60c".to_string(),
+            span_id: "eee19b7ec3c1b174".to_string(),
+            flags: 1,
+            span_status: "Ok".to_string(),
+            span_kind: "2".to_string(),
+            operation_name: "I'm a server span".to_string(),
+            start_time: 1780645897000000001,
+            end_time: 1780645909000000001,
+            duration: 12_000_000,
+            reference: HashMap::new(),
+            service_name: "my.service1".to_string(),
+            attributes: span_att_map,
+            service: service_att_map,
+            events: "[]".to_string(),
+            links: "[]".to_string(),
+        };
+
+        let value = json::to_value(local_val).unwrap();
+        let flattened = flatten::flatten(value).unwrap();
+        let record = flattened.as_object().unwrap();
+
+        assert_eq!(record.get("service_name").unwrap(), "my.service1");
+        assert_eq!(record.get("service_attr_name").unwrap(), "my.service2");
+        assert_eq!(record.get("attr_service_name").unwrap(), "my.service3");
     }
 
     // Test time validation boundary conditions
