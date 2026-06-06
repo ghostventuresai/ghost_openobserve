@@ -46,6 +46,10 @@ const props = withDefaults(defineProps<OTableProps<TData>>(), {
   error: null,
   dense: true,
   bordered: true,
+  // No outer box border on tables (design system): the app chrome already frames
+  // content, and CRUD listing tables sit flush to the edges. Row dividers (the
+  // `bordered` row-bottom hairlines) stay; only the surrounding border is gone.
+  frame: false,
   striped: false,
   stickyHeader: true,
   wrap: false,
@@ -250,6 +254,16 @@ const {
   emit,
 );
 
+// ── Column resize reset ─────────────────────────────────────────
+const hasResizedColumns = computed(() =>
+  Object.keys(table.getState().columnSizing).length > 0,
+);
+
+function handleResetColumnSizes(): void {
+  table.resetColumnSizing?.();
+  persistence.saveColumnSizes({});
+}
+
 // ── Pagination ──────────────────────────────────────────────────
 const pagination = useTablePagination(table, {
   pagination: props.pagination,
@@ -338,7 +352,9 @@ const {
   parentRef: scrollContainerRef,
   scrollEl: props.scrollEl ?? scrollContainerRef.value ?? undefined,
   scrollMargin: props.scrollMargin ?? 0,
-  rowHeight: props.rowHeight ?? (props.dense ? 36 : 54),
+  // Keep this in sync with the --table-row-height-* tokens (dense = 38px) so the
+  // virtualizer's measured height matches the actual rendered row height.
+  rowHeight: props.rowHeight ?? (props.dense ? 38 : 54),
   overscan: 100,
 });
 
@@ -447,10 +463,21 @@ defineExpose({
     <slot name="top" />
 
     <!-- ── Bordered wrapper: search + loading + top pagination + table area ── -->
-    <div :class="['tw:flex tw:flex-col tw:min-h-0 tw:border tw:border-[var(--color-border-default)]', props.fillHeight ? 'tw:flex-1' : '']">
+    <div
+      class="tw:flex-1 tw:flex tw:flex-col tw:min-h-0"
+      :class="props.frame ? 'tw:border tw:border-border-default' : ''"
+    >
+    <!-- ── Custom toolbar slot (rendered INSIDE the frame, above the table) ── -->
+    <div
+      v-if="slots.toolbar"
+      class="tw:flex tw:items-center tw:p-3 tw:border-b tw:border-[var(--color-table-row-divider)]"
+      data-test="o2-table-toolbar"
+    >
+      <slot name="toolbar" />
+    </div>
     <!-- ── Built-in global search ─────────────────────────── -->
     <div
-      v-if="props.showGlobalFilter && !slots.top"
+      v-if="props.showGlobalFilter && !slots.top && !slots.toolbar"
       class="tw:flex tw:items-center tw:gap-2 tw:px-3 tw:py-2 tw:border-b tw:border-[var(--color-table-row-divider)] tw:bg-[var(--color-table-header-bg)]"
       data-test="o2-table-global-filter"
     >
@@ -475,8 +502,10 @@ defineExpose({
         v-if="props.persistColumns && props.tableId && props.columns.some((c) => c.hideable && !c.isAction)"
         :columns="props.columns"
         :column-visibility="internalColumnVisibility"
+        :has-resized-columns="props.enableColumnResize && hasResizedColumns"
         data-test="o2-table-column-toggle"
         @update:column-visibility="handleColumnVisibilityChange"
+        @reset:column-sizes="handleResetColumnSizes"
       />
     </div>
 
@@ -663,7 +692,7 @@ defineExpose({
               :colspan="header.colSpan"
               :data-test="`o2-table-footer-cell-${header.id}`"
               :class="[
-                'tw:px-2 tw:py-1 tw:text-left tw:font-semibold tw:text-primary tw:text-xs',
+                'tw:px-2 tw:py-1 tw:text-left tw:text-text-primary tw:text-xs',
                 'tw:border-t tw:border-[var(--color-table-header-border)]',
                 (header.column.columnDef.meta as any)?.align === 'center' ? 'tw:text-center' : '',
                 (header.column.columnDef.meta as any)?.align === 'right' ? 'tw:text-right' : '',
@@ -769,8 +798,10 @@ defineExpose({
           v-if="props.persistColumns && props.tableId && props.columns.some((c) => c.hideable && !c.isAction)"
           :columns="props.columns"
           :column-visibility="internalColumnVisibility"
+          :has-resized-columns="props.enableColumnResize && hasResizedColumns"
           data-test="o2-table-column-toggle"
           @update:column-visibility="handleColumnVisibilityChange"
+          @reset:column-sizes="handleResetColumnSizes"
         />
         <slot
           v-if="slots.bottom"

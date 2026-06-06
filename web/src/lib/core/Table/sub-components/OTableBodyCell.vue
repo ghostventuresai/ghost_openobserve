@@ -30,6 +30,7 @@ async function handleCopy(event: MouseEvent) {
 const props = defineProps<{
   cell: Cell<any, any>;
   row: Row<any>;
+  rowSelected?: boolean;
   highlightText?: string;
   shouldHighlight?: boolean;
   getHighlightedHtml?: (columnId: string, cellValue: any) => string | null;
@@ -52,6 +53,12 @@ const emit = defineEmits<{
 
 const meta = computed(() => props.cell.column.columnDef.meta as any);
 const align = computed(() => meta.value?.align ?? "left");
+
+// Record-name column → weight 500 (HANDOFF §8.2). Metadata columns stay 400.
+// Only the default-rendered text path uses this; custom cells style their own.
+const defaultTextClass = computed(() => [
+  "tw:text-text-primary",
+]);
 
 const alignClass = computed(() => {
   if (align.value === "center") return "tw:text-center";
@@ -182,7 +189,11 @@ function handleClick() {
       bordered ? 'tw:border-b tw:border-[var(--color-table-row-divider)]' : '',
       alignClass,
       isAction ? 'tw:w-0 tw:whitespace-nowrap' : '',
-      isPinned ? 'tw:bg-[var(--color-table-cell-bg)]' : '',
+       isPinned
+        ? (rowSelected
+            ? 'tw:bg-[var(--color-table-row-selected-bg)] tw:group-hover/row:bg-table-row-hover-bg tw:transition-colors tw:duration-150'
+            : 'tw:bg-[var(--color-table-cell-bg)] tw:group-hover/row:bg-[var(--color-table-row-hover-bg)] tw:transition-colors tw:duration-150')
+        : '',
       wrap
         ? 'tw:break-words tw:whitespace-normal'
         : horizontalScroll?.value
@@ -246,10 +257,10 @@ function handleClick() {
         />
         <span
           v-else-if="highlightedHtml"
-          class="tw:text-primary tw:text-sm"
+          :class="defaultTextClass"
           v-html="highlightedHtml"
         />
-        <span v-else class="tw:text-primary tw:text-sm">
+        <span v-else :class="defaultTextClass">
           {{ displayValue }}
         </span>
       </div>
@@ -266,11 +277,11 @@ function handleClick() {
       <!-- Highlighted HTML (safe: composable escapes user content before wrapping) -->
       <span
         v-else-if="highlightedHtml"
-        class="tw:text-primary tw:text-sm"
+        :class="defaultTextClass"
         v-html="highlightedHtml"
       />
       <!-- Default: plain text -->
-      <span v-else class="tw:text-primary tw:text-sm">
+      <span v-else :class="defaultTextClass">
         {{ displayValue }}
       </span>
     </template>
@@ -280,7 +291,7 @@ function handleClick() {
       v-if="enableCellCopy && !$slots.default"
       type="button"
       :data-test="`o2-table-cell-copy-${cell.column.id}`"
-      class="tw:absolute tw:right-1 tw:opacity-0 group-hover:tw:opacity-100 tw:bg-[var(--color-surface-default)] tw:border tw:border-[var(--color-border-default)] tw:rounded tw:cursor-pointer tw:p-0.5 tw:text-[var(--color-text-muted)] tw:hover:text-[var(--color-text-primary)] tw:leading-none tw:transition-opacity"
+      class="tw:absolute tw:right-1 tw:opacity-0 group-hover:tw:opacity-100 tw:bg-[var(--color-surface-base)] tw:border tw:border-[var(--color-border-default)] tw:rounded tw:cursor-pointer tw:p-0.5 tw:text-[var(--color-text-muted)] tw:hover:text-[var(--color-text-primary)] tw:leading-none tw:transition-opacity"
       :title="copied ? 'Copied!' : 'Copy'"
       @click="handleCopy"
     >

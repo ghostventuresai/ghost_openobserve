@@ -15,120 +15,144 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 -->
 
 <template>
-  <div
-    data-test="report-list-page"
-    class="tw:p-0 tw:flex tw:flex-col"
-  >
-    <!-- Header bar -->
-    <div class="tw:w-full tw:px-[0.625rem] tw:pt-1">
-      <div class="card-container">
-        <div
-          class="tw:flex tw:justify-between tw:w-full tw:py-3 tw:mb-[0.625rem] tw:px-4 tw:h-[68px] tw:items-center"
-        >
-          <div class="tw:text-xl tw:tracking-[0.005em] tw:font-[600]" data-test="report-list-title">
-            {{ t("reports.header") }}
-          </div>
-
-          <div class="tw:flex tw:ml-auto tw:ps-2 tw:items-center">
-            <!-- Scheduled / Cached tabs -->
-            <div class="app-tabs-container tw:mr-2">
-              <app-tabs
-                class="tabs-selection-container"
-                :tabs="tabs"
-                v-model:active-tab="activeTab"
-                @update:active-tab="() => { invalidateFolderCache(activeFolderId); loadReports(activeFolderId); }"
-              />
-            </div>
-
-            <!-- Search input -->
-            <OSearchInput
-              data-test="report-list-search-input"
-              v-model="dynamicQueryModel"
-              class="tw:ml-auto no-border o2-search-input tw:w-[150px]"
-              :placeholder="
-                searchAcrossFolders
-                  ? t('dashboard.searchAcross')
-                  : t('reports.search')
-              "
-              @clear="clearSearch"
-            />
-
-            <!-- All Folders toggle -->
-            <div class="tw:ml-2 tw:whitespace-nowrap">
-              <OTooltip :content="searchAcrossFolders ? t('dashboard.searchSelf') : t('dashboard.searchAll')" side="top">
-                <OSwitch
-                  data-test="report-list-search-across-folders-toggle"
-                  v-model="searchAcrossFolders"
-                  :label="t('dashboard.allFolders') || 'All Folders'"
-                  class="tw:h-8 tw:px-2 tw:border tw:border-button-outline-border tw:rounded-md tw:flex tw:items-center tw:justify-center tw:whitespace-nowrap tw:transition-all tw:duration-200 tw:cursor-pointer tw:hover:bg-(--o2-hover-accent)"
-                />
-              </OTooltip>
-            </div>
-
+  <div data-test="report-list-page" class="tw:h-full">
+    <PageLayout
+      :main-panel="false"
+      :header-class="'tw:shrink-0 tw:px-4 tw:border-b tw:border-border-default'"
+    >
+      <!-- Row 1: standard header — title + actions only. Tabs / search / folder
+           scope moved into the table's own toolbar below. -->
+      <template #header>
+        <AppPageHeader :title="t('reports.header')" icon="description" :subtitle="'Scheduled reports and exports'">
+          <template #actions>
             <OButton
               data-test="report-list-add-report-btn"
               variant="primary"
               size="sm"
-              class="tw:ml-2"
               @click="createNewReport"
             >
               {{ t(`reports.add`) }}
             </OButton>
-          </div>
+          </template>
+        </AppPageHeader>
+      </template>
+
+    <!-- Folder rail (fixed width) + table — matches the Alerts layout. -->
+    <div
+      data-test="report-list-splitter"
+      class="report-list-table tw:flex-1 tw:flex tw:min-h-0"
+    >
+      <!-- Left: folder list -->
+      <div class="tw:shrink-0 tw:h-full" :style="{ width: 230 + 'px' }">
+        <div class="tw:h-full">
+          <FolderList
+            type="reports"
+            @update:activeFolderId="updateActiveFolderId"
+          />
         </div>
       </div>
-    </div>
 
-    <!-- Splitter: folder list left, table right -->
-    <div
-      class="tw:w-full report-list-table tw:flex-1 tw:min-h-0 tw:overflow-hidden"
-    >
-      <OSplitter
-        v-model="splitterModel"
-        unit="px"
-        :limits="[200, 500]"
-        :horizontal="false"
-        style="height: 100%"
-        data-test="report-list-splitter"
-      >
-        <!-- Left: folder list -->
-        <template #before>
-          <div class="tw:w-full tw:h-full tw:pl-[0.625rem] tw:pb-[0.625rem]">
-            <div class="tw:h-full">
-              <FolderList
-                type="reports"
-                @update:activeFolderId="updateActiveFolderId"
-              />
-            </div>
-          </div>
-        </template>
-
-        <!-- Right: report table -->
-        <template #after>
-          <div class="tw:w-full tw:h-full tw:pr-[0.625rem] tw:pb-[0.625rem]">
-            <div class="tw:h-full card-container">
+      <!-- Right: report table -->
+      <div class="tw:flex-1 tw:min-w-0 tw:h-full">
+        <div class="tw:h-full card-container">
               <OTable
                 data-test="report-list-table"
                 :data="visibleRows"
                 :columns="columns"
                 row-key="report_id"
+                :frame="false"
                 :loading="isLoadingReports"
                 pagination="client"
                 selection="multiple"
                 v-model:selected-ids="selectedReportIds"
-                style="width: 100%"
-                :style="
-                  hasVisibleRows
-                    ? 'width: 100%; height: 100%'
-                    : 'width: 100%'
-                "
+                style="width: 100%; height: 100%"
                 :show-global-filter="false"
                 :enable-column-resize="true"
                 :persist-columns="true"
                 table-id="reports-report-list"
               >
+                <!-- Toolbar: Scheduled/Cached tabs + search (inline folder scope) + refresh -->
+                <template #toolbar>
+                  <div class="tw:flex tw:items-center tw:gap-2 tw:w-full">
+                    <div class="app-tabs-container">
+                      <app-tabs
+                        class="tabs-selection-container"
+                        :tabs="tabs"
+                        v-model:active-tab="activeTab"
+                        @update:active-tab="() => { invalidateFolderCache(activeFolderId); loadReports(activeFolderId); }"
+                      />
+                    </div>
+                    <div class="tw:flex-1 tw:min-w-0">
+                      <OInput
+                        v-model="dynamicQueryModel"
+                        :placeholder="searchAcrossFolders ? t('dashboard.searchAcross') : t('reports.search')"
+                        :clearable="searchAcrossFolders"
+                        @clear="clearSearch"
+                        data-test="report-list-search-input"
+                        class="tw:w-full"
+                      >
+                        <template #icon-left>
+                          <OIcon name="search" size="sm" />
+                        </template>
+                        <template #icon-right>
+                          <div
+                            role="radiogroup"
+                            aria-label="Search scope"
+                            class="tw:flex tw:items-center tw:gap-0.5 tw:self-center tw:mr-1 tw:p-0.5 tw:rounded-lg tw:bg-surface-subtle"
+                          >
+                            <button
+                              type="button"
+                              role="radio"
+                              :aria-checked="!searchAcrossFolders"
+                              class="tw:flex tw:items-center tw:gap-1 tw:px-2 tw:py-1 tw:rounded-md tw:text-xs tw:font-medium tw:cursor-pointer tw:transition-colors tw:outline-none tw:focus-visible:ring-2 tw:focus-visible:ring-primary-500/30"
+                              :class="!searchAcrossFolders ? 'tw:bg-surface-base tw:text-text-primary tw:shadow-sm' : 'tw:text-text-secondary tw:hover:text-text-primary'"
+                              data-test="report-list-search-scope-current"
+                              title="Search only this folder"
+                              @click="searchAcrossFolders = false"
+                            >
+                              <OIcon name="folder-outline" size="xs" />
+                              <span class="tw:whitespace-nowrap">This folder</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="radio"
+                              :aria-checked="searchAcrossFolders"
+                              class="tw:flex tw:items-center tw:gap-1 tw:px-2 tw:py-1 tw:rounded-md tw:text-xs tw:font-medium tw:cursor-pointer tw:transition-colors tw:outline-none tw:focus-visible:ring-2 tw:focus-visible:ring-primary-500/30"
+                              :class="searchAcrossFolders ? 'tw:bg-surface-base tw:text-text-primary tw:shadow-sm' : 'tw:text-text-secondary tw:hover:text-text-primary'"
+                              data-test="report-list-search-across-folders-toggle"
+                              title="Search across all folders"
+                              @click="searchAcrossFolders = true"
+                            >
+                              <OIcon name="search" size="xs" />
+                              <span class="tw:whitespace-nowrap">All folders</span>
+                            </button>
+                          </div>
+                        </template>
+                      </OInput>
+                    </div>
+                    <OButton
+                      variant="outline"
+                      size="icon-sm"
+                      icon-left="refresh"
+                      :loading="isLoadingReports"
+                      title="Reload reports"
+                      data-test="report-list-refresh-btn"
+                      @click="() => { invalidateFolderCache(activeFolderId); loadReports(activeFolderId); }"
+                    />
+                  </div>
+                </template>
                 <template #empty>
-                  <NoData />
+                  <OEmptyState
+                    size="hero"
+                    preset="no-reports"
+                    :filtered="!!(filterQuery || searchQuery)"
+                    @action="
+                      (id) =>
+                        id === 'clear-filters'
+                          ? ((filterQuery = ''), (searchQuery = ''))
+                          : createNewReport()
+                    "
+                  />
                 </template>
 
                 <!-- Name column: badges for type/preview -->
@@ -239,11 +263,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                   </div>
                 </template>
               </OTable>
-            </div>
-          </div>
-        </template>
-      </OSplitter>
+        </div>
+      </div>
     </div>
+    </PageLayout>
 
     <!-- Single delete confirm -->
     <ConfirmDialog
@@ -277,11 +300,17 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 <script setup lang="ts">
 
-import { ref, onBeforeMount, reactive, computed, watch, defineAsyncComponent } from "vue";
+import { ref, onBeforeMount, onActivated, onDeactivated, onUnmounted, reactive, computed, watch, defineAsyncComponent } from "vue";
 import type { Ref } from "vue";
 import { useStore } from "vuex";
 import { useRouter } from "vue-router";
-import NoData from "@/components/shared/grid/NoData.vue";
+import PageLayout from "@/components/common/PageLayout.vue";
+import AppPageHeader from "@/components/common/AppPageHeader.vue";
+import {
+  useAppBreadcrumb,
+  type Crumb,
+} from "@/composables/useAppBreadcrumb";
+import OEmptyState from "@/lib/core/EmptyState/OEmptyState.vue";
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import FolderList from "@/components/common/sidebar/FolderList.vue";
 import { formatDate } from "@/utils/date";
@@ -294,13 +323,11 @@ import AppTabs from "@/components/common/AppTabs.vue";
 import { useReo } from "@/services/reodotdev_analytics";
 import { getFoldersListByType } from "@/utils/commons";
 import OButton from '@/lib/core/Button/OButton.vue';
-import OSearchInput from '@/lib/forms/SearchInput/OSearchInput.vue';
-import OSwitch from '@/lib/forms/Switch/OSwitch.vue';
-import OTooltip from '@/lib/overlay/Tooltip/OTooltip.vue';
+import OInput from '@/lib/forms/Input/OInput.vue';
+import OIcon from '@/lib/core/Icon/OIcon.vue';
 import OSpinner from "@/lib/feedback/Spinner/OSpinner.vue";
 import OBadge from "@/lib/core/Badge/OBadge.vue";
 import OCheckbox from "@/lib/forms/Checkbox/OCheckbox.vue";
-import OSplitter from "@/lib/core/Splitter/OSplitter.vue";
 import { toast } from "@/lib/feedback/Toast/useToast";
 
 const MoveAcrossFolders = defineAsyncComponent(
@@ -311,6 +338,16 @@ const { t } = useI18n();
 const router = useRouter();
 const { track } = useReo();
 const store = useStore();
+
+// Publish the module breadcrumb to the top chrome bar (Reports is a flat L1 page).
+const crumbs = computed<Crumb[]>(() => [
+  { label: t("reports.header"), icon: "description", current: true },
+]);
+const { publish, clear } = useAppBreadcrumb();
+watch(crumbs, (c) => publish(c), { immediate: true });
+onActivated(() => publish(crumbs.value));
+onDeactivated(clear);
+onUnmounted(clear);
 
 // ── Folder state ──────────────────────────────────────────────────────────────
 const splitterModel = ref(200);

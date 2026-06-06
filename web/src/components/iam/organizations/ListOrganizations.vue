@@ -18,37 +18,35 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 <!-- eslint-disable vue/attribute-hyphenation -->
 <template>
   <div class="tw:rounded-md tw:p-0 tw:h-full tw:flex tw:flex-col">
-    <div class="card-container tw:mb-[0.625rem]">
-      <div class="tw:flex tw:justify-between tw:items-center tw:px-4 tw:py-3 tw:h-[68px] tw:border-b-[1px]"
-      style="position: sticky; top: 0; z-index: 1000 ;"
-      >
-          <div class="tw:text-xl tw:tracking-[0.005em] tw:font-[600]" data-test="organizations-title-text">{{ t("organization.header") }}</div>
-          <div class="tw:flex tw:items-center tw:justify-end tw:gap-3">
-            <OSearchInput
-              v-model="filterQuery"
-              class="tw:w-[12.5rem]"
-              :placeholder="t('organization.search')"
-              data-test="organizations-search-input"
-            />
-            <OButton
-              variant="primary"
-              size="sm"
-              class="tw:!h-8"
-              @click="addOrganization"
-              data-test="Add Organization"
-            >
-              {{ t('organization.add') }}
-            </OButton>
-          </div>
-        </div>
-    </div>
-    <div class="card-container tw:flex-1 tw:min-h-0 tw:overflow-hidden">
+    <!-- Standard page header: title + actions only. Search moved into the
+         table's own toolbar (built-in global filter). -->
+    <AppPageHeader
+      :title="t('organization.header')"
+      :subtitle="'Organizations you can access'"
+      icon="corporate-fare"
+      class="tw:shrink-0 tw:px-4 tw:border-b tw:border-border-default"
+    >
+      <template #actions>
+        <OButton
+          variant="primary"
+          size="sm"
+          @click="addOrganization"
+          data-test="Add Organization"
+        >
+          {{ t('organization.add') }}
+        </OButton>
+      </template>
+    </AppPageHeader>
+    <div class="tw:w-full tw:flex-1 tw:min-h-0 tw:overflow-hidden">
+      <div class="card-container tw:h-full">
       <OTable
+          :frame="false"
           :data="organizations"
           :columns="columns"
           row-key="identifier"
           :loading="loading"
-          :global-filter="filterQuery"
+          v-model:global-filter="filterQuery"
+          :show-global-filter="false"
           pagination="client"
           :page-size="20"
           :page-size-options="[20, 50, 100, 250, 500]"
@@ -56,10 +54,18 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
           sorting="client"
           filter-mode="client"
           :default-columns="false"
-          :show-global-filter="false"
         >
+          <template #toolbar>
+            <div class="tw:flex tw:items-center tw:gap-2 tw:w-full">
+              <OSearchInput
+                v-model="filterQuery"
+                :placeholder="t('organization.search')"
+                class="tw:flex-1"
+              />
+            </div>
+          </template>
           <template #empty>
-            <NoData />
+            <NoData :filtered="!!filterQuery" @action="filterQuery = ''" />
           </template>
 
 
@@ -75,6 +81,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
             </OButton>
           </template>
       </OTable>
+      </div>
     </div>
     <add-update-organization
       :open="showAddOrganizationDialog"
@@ -99,6 +106,7 @@ import JoinOrganization from "./JoinOrganization.vue";
 import AddUpdateOrganization from "@/components/iam/organizations/AddUpdateOrganization.vue";
 import NoData from "@/components/shared/grid/NoData.vue";
 import OButton from "@/lib/core/Button/OButton.vue";
+import AppPageHeader from "@/components/common/AppPageHeader.vue";
 import OIcon from "@/lib/core/Icon/OIcon.vue";
 import OSearchInput from "@/lib/forms/SearchInput/OSearchInput.vue";
 import OTable from "@/lib/core/Table/OTable.vue";
@@ -114,9 +122,10 @@ export default defineComponent({
     AddUpdateOrganization,
     NoData,
     OButton,
+    AppPageHeader,
     OIcon,
-    OSearchInput,
     OTable,
+    OSearchInput,
 },
   setup() {
     const store = useStore();
@@ -142,7 +151,7 @@ export default defineComponent({
         size: 36,
         minSize: 32,
         maxSize: 40,
-        meta: { align: "left", compactPadding: true },
+        meta: { align: "left", compactPadding: true, cellClass: 'tw:pl-4!', headerClass: 'tw:pl-4!' },
       },
       {
         id: "name",
@@ -150,7 +159,7 @@ export default defineComponent({
         accessorKey: "name",
         sortable: true,
         size: 500,
-        meta: { align: "left" },
+        meta: { align: "left", isName: true },
       },
       {
         id: "identifier",

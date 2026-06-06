@@ -15,16 +15,19 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 -->
 
 <template>
-  <div data-test="incident-list" class="tw:flex tw:pt-1">
-    <div class="tw:w-full tw:h-full tw:px-2.5 tw:pb-2.5 tw:flex tw:flex-col">
-      <!-- Header with title and search -->
-      <div class="card-container tw:mb-2.5">
-        <div class="tw:flex tw:justify-between tw:items-center tw:w-full tw:py-3 tw:px-4 tw:h-[68px]">
-          <div class="tw:text-xl tw:tracking-[0.005em] tw:font-[600]" data-test="incidents-list-title">
-            {{ t("alerts.incidents.title") }}
-          </div>
-
-          <div class="tw:flex tw:items-center tw:gap-2">
+  <div data-test="incident-list" class="tw:h-full">
+    <PageLayout
+      :header-class="'tw:shrink-0 tw:px-4 tw:border-b tw:border-border-default'"
+    >
+      <!-- Row 1: standard header — title + actions only. Search moved into the
+           table's own toolbar below. -->
+      <template #header>
+        <AppPageHeader
+          :title="t('alerts.incidents.title')"
+          icon="notifications-active"
+          :subtitle="'Incident management and tracking'"
+        >
+          <template #actions>
             <OButton
               variant="outline"
               size="sm"
@@ -32,37 +35,39 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
               @click="refreshIncidents"
               data-test="incident-refresh-btn"
             >Refresh</OButton>
-            <OSearchInput
-              v-model="searchQuery"
-              :placeholder="t('alerts.incidents.search')"
-              data-test="incident-search-input"
-              clearable
-            />
-          </div>
-        </div>
-      </div>
-      <!-- Incidents table -->
-      <div class="card-container tw:overflow-hidden tw:flex-1 tw:min-h-0">
-        <OTable
-          ref="qTableRef"
-          :data="visibleIncidents"
-          :columns="columns"
-          :loading="loading"
-          row-key="id"
-          pagination="client"
-          :page-size="pageSize"
-          :page-size-options="[20, 50, 100, 250, 500]"
-          sorting="client"
-          filter-mode="client"
-          :default-columns="false"
-          :show-global-filter="false"
-          :enable-column-resize="true"
-          :persist-columns="true"
-          table-id="alerts-incident-list"
-          class="o2-quasar-table o2-row-md o2-quasar-table-header-sticky"
-          data-test="incident-list-table"
-          @row-click="viewIncident"
-        >
+          </template>
+        </AppPageHeader>
+      </template>
+      <OTable
+        ref="qTableRef"
+        :data="visibleIncidents"
+        :columns="columns"
+        :frame="false"
+        :loading="loading"
+        row-key="id"
+        pagination="client"
+        :page-size="pageSize"
+        :page-size-options="[20, 50, 100, 250, 500]"
+        sorting="client"
+        filter-mode="client"
+        :default-columns="false"
+        :show-global-filter="false"
+        :enable-column-resize="true"
+        :persist-columns="true"
+        table-id="alerts-incident-list"
+        class="o2-quasar-table o2-row-md o2-quasar-table-header-sticky"
+        data-test="incident-list-table"
+        @row-click="viewIncident"
+      >
+        <template #toolbar>
+          <OSearchInput
+            v-model="searchQuery"
+            class="tw:w-64"
+            :placeholder="t('alerts.incidents.search')"
+            data-test="incident-search-input"
+            clearable
+          />
+        </template>
         <template #cell-status="{ row }">
           <span
             class="status-badge"
@@ -81,7 +86,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
         </template>
         <template #cell-title="{ row }">
           <div class="tw:flex tw:items-center tw:gap-1">
-            <span class="tw:font-medium">
+            <span>
               {{ row.title || formatDimensions(row.group_values) }}
             </span>
           </div>
@@ -94,7 +99,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
               class="dimension-badge"
               :class="getDimensionColorClass(key)"
             >
-              <span class="tw:font-medium">{{ key }}</span>=<span>{{ value }}</span>
+              <span>{{ key }}</span>=<span>{{ value }}</span>
               <OTooltip :delay="300" :content="key + '=' + value" />
             </span>
             <span
@@ -109,7 +114,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
                       v-for="[key, value] in getSortedDimensions(row.group_values).slice(2)"
                       :key="key"
                     >
-                      <span class="tw:font-medium">{{ key }}</span>=<span>{{ value }}</span>
+                      <span>{{ key }}</span>=<span>{{ value }}</span>
                     </div>
                   </div>
                 </template>
@@ -146,7 +151,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
         <!-- Empty state -->
         <template #empty>
           <div v-if="!loading" class="tw:flex tw:items-center tw:justify-center tw:w-full tw:h-full">
-            <no-data />
+            <OEmptyState
+              size="hero"
+              preset="no-incidents"
+              :filtered="!!searchQuery"
+              :hide-action="!searchQuery"
+              @action="(id) => id === 'clear-filters' ? (searchQuery = '') : null"
+            />
           </div>
         </template>
 
@@ -159,19 +170,24 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
           </div>
         </template>
         </OTable>
-      </div>
-    </div>
+    </PageLayout>
   </div>
 </template>
 
 <script lang="ts">
-import { defineComponent, ref, computed, onMounted, watch, nextTick } from "vue";
+import { defineComponent, ref, computed, onMounted, onActivated, onDeactivated, onUnmounted, watch, nextTick } from "vue";
 import { useI18n } from "vue-i18n";
 import { useStore } from "vuex";
 import { useRouter } from "vue-router";
 import { formatToReadable } from "@/utils/date";
 import incidentsService, { Incident } from "@/services/incidents";
-import NoData from "../shared/grid/NoData.vue";
+import PageLayout from "@/components/common/PageLayout.vue";
+import AppPageHeader from "@/components/common/AppPageHeader.vue";
+import {
+  useAppBreadcrumb,
+  type Crumb,
+} from "@/composables/useAppBreadcrumb";
+import OEmptyState from "@/lib/core/EmptyState/OEmptyState.vue";
 import OButton from "@/lib/core/Button/OButton.vue";
 import OIcon from "@/lib/core/Icon/OIcon.vue";
 import OSpinner from "@/lib/feedback/Spinner/OSpinner.vue";
@@ -184,7 +200,9 @@ import { toast } from "@/lib/feedback/Toast/useToast";
 export default defineComponent({
   name: "IncidentList",
   components: {
-    NoData,
+    PageLayout,
+    AppPageHeader,
+    OEmptyState,
     OButton,
     OSpinner,
     OSearchInput,
@@ -216,16 +234,12 @@ export default defineComponent({
         id: "title",
         header: t("alerts.incidents.title_field"),
         accessorKey: "title",
-        resizable: true,
-        hideable: true,
         meta: { align: "left" },
       },
       {
         id: "severity",
         header: t("alerts.incidents.severity"),
         accessorKey: "severity",
-        resizable: true,
-        hideable: true,
         size: 100,
         meta: { align: "left" },
       },
@@ -233,8 +247,6 @@ export default defineComponent({
         id: "status",
         header: t("alerts.incidents.status"),
         accessorKey: "status",
-        resizable: true,
-        hideable: true,
         size: 120,
         meta: { align: "left" },
       },
@@ -242,8 +254,6 @@ export default defineComponent({
         id: "dimensions",
         header: "Dimensions",
         accessorKey: "group_values",
-        resizable: true,
-        hideable: true,
         size: 400,
         meta: { align: "left" },
       },
@@ -251,8 +261,6 @@ export default defineComponent({
         id: "alert_count",
         header: t("alerts.incidents.alertCount"),
         accessorKey: "alert_count",
-        resizable: true,
-        hideable: true,
         size: 80,
         meta: { align: "center" },
       },
@@ -261,8 +269,6 @@ export default defineComponent({
         header: t("alerts.incidents.lastAlertAt"),
         accessorKey: "last_alert_at",
         sortable: true,
-        resizable: true,
-        hideable: true,
         size: 180,
         meta: { align: "left" },
       },
@@ -531,6 +537,17 @@ export default defineComponent({
         timeout: 1500,
       });
     };
+
+    // Publish the module breadcrumb to the top chrome bar (Incidents is a flat
+    // L1 page). `crumbs` reads only `t`, so the immediate watch is TDZ-safe.
+    const crumbs = computed<Crumb[]>(() => [
+      { label: t("alerts.incidents.title"), icon: "notifications-active", current: true },
+    ]);
+    const { publish, clear } = useAppBreadcrumb();
+    watch(crumbs, (c) => publish(c), { immediate: true });
+    onActivated(() => publish(crumbs.value));
+    onDeactivated(clear);
+    onUnmounted(clear);
 
     return {
       t,

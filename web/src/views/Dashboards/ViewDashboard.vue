@@ -17,75 +17,50 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 <!-- eslint-disable vue/v-on-event-hyphenation -->
 <!-- eslint-disable vue/attribute-hyphenation -->
 <template>
-  <div class="tw:rounded-md tw:h-full" :key="store.state.selectedOrganization.identifier">
+  <div :key="store.state.selectedOrganization.identifier" class="tw:h-full">
     <div
       ref="fullscreenDiv"
-      :class="{
-        fullscreen: isFullscreen,
-        'print-mode-container': store.state.printMode,
-      }"
-      :style="
-        !store.state.printMode && !isFullscreen
-          ? { height: 'calc(100vh - var(--navbar-height))' }
-          : {}
-      "
-      class="tw:mx-[0.625rem] tw:flex tw:flex-col tw:overflow-hidden tw:pt-1"
+      :class="[
+        {
+          fullscreen: isFullscreen,
+          'print-mode-container': store.state.printMode,
+        },
+        store.state.printMode === true ? 'tw:px-6 tw:pb-6' : '',
+      ]"
+      class="tw:h-full"
     >
-      <div
-        :class="`${
-          store.state.theme === 'light' ? 'tw:bg-white' : 'dark-mode'
-        } stickyHeader ${
+      <PageLayout
+        :main-panel="false"
+        :header-class="
           isFullscreen || store.state.printMode === true
-            ? 'fullscreenHeader'
-            : ''
-        }`"
-        class="tw:mb-[0.625rem]"
+            ? 'stickyHeader fullscreenHeader tw:bg-surface-panel'
+            : 'tw:shrink-0'
+        "
       >
-        <div
-          class="tw:flex tw:justify-between tw:items-center tw:w-full tw:px-[0.626rem] tw:min-w-0 card-container tw:h-[48px]"
-        >
-          <div class="tw:flex tw:flex-1 tw:overflow-hidden">
+        <template #header>
+          <!-- Breadcrumb path lives in the chrome bar (published below). Row 1
+               shows the dashboard name + actions. In fullscreen/print the chrome
+               is hidden, so this title is the only heading on screen. -->
+          <!-- Normal mode: the icon tile is a Back button (→ dashboards list).
+               Fullscreen/print hide the chrome, so there we keep the module icon
+               as the only on-screen branding (no back affordance). -->
+          <AppPageHeader
+            :title="currentDashboardData.data?.title"
+            :subtitle="folderNameFromFolderId"
+            :icon="!isFullscreen && store.state.printMode !== true ? undefined : 'dashboard'"
+            :back="
+              !isFullscreen && store.state.printMode !== true
+                ? { label: t('dashboard.header'), onClick: goBackToDashboardList }
+                : undefined
+            "
+            class="tw:px-4 tw:border-b tw:border-border-default"
+          >
+          <template #actions>
             <OButton
               v-if="!isFullscreen"
               v-show="store.state.printMode !== true"
               variant="outline"
-              size="icon-xs"
-              @click="goBackToDashboardList"
-              data-test="dashboard-back-btn"
-            >
-              <template #icon-left
-                ><OIcon name="arrow-back-ios-new" size="sm"
-              /></template>
-            </OButton>
-            <span
-              class="tw:text-xl tw:tracking-[0.005em] folder-name tw:px-2 tw:cursor-pointer tw:transition-all tw:rounded-sm tw:ml-2"
-              data-test="dashboard-view-folder-breadcrumb"
-              @click="goBackToDashboardList"
-              >{{ folderNameFromFolderId }}
-            </span>
-            <OSpinner
-              v-if="!store.state.organizationData.folders.length"
-              variant="dots"
-              size="sm"
-            />
-            <OIcon
-              class="tw:text-gray-400 tw:mt-1"
-              name="chevron-right" size="sm"
-             />
-            <span
-              class="tw:text-xl tw:tracking-[0.005em] tw:mx-2 tw:truncate tw:flex-1"
-              :title="currentDashboardData.data?.title"
-              data-test="dashboard-name-title"
-            >
-              {{ currentDashboardData.data?.title }}
-            </span>
-          </div>
-          <div class="tw:flex tw:gap-2 tw:items-center">
-            <OButton
-              v-if="!isFullscreen"
-              v-show="store.state.printMode !== true"
-              variant="outline"
-              size="icon-xs"
+              size="icon-toolbar"
               @click="addPanelData"
               data-test="dashboard-panel-add"
               icon-left="add"
@@ -136,8 +111,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
             <OButton
               v-if="config.isEnterprise == 'true' && arePanelsLoading"
               v-show="store.state.printMode !== true"
-              variant="outline-destructive"
-              size="icon-xs"
+              variant="ghost-destructive"
+              size="icon-toolbar"
               @click="cancelQuery"
               data-test="dashboard-cancel-btn"
               icon-left="cancel"
@@ -148,7 +123,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
               v-else
               v-show="store.state.printMode !== true"
               :variant="isVariablesChanged ? 'warning' : 'outline'"
-              size="icon-xs"
+              size="icon-toolbar"
               @click="refreshData"
               :disabled="arePanelsLoading"
               :loading="arePanelsLoading"
@@ -168,14 +143,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
               v-show="store.state.printMode !== true"
               :url="dashboardShareURL"
               variant="outline"
-              size="icon-xs"
+              size="icon-toolbar"
               data-test="dashboard-share-btn"
             />
             <OButton
               v-if="!isFullscreen"
               v-show="store.state.printMode !== true"
               variant="outline"
-              size="icon-xs"
+              size="icon-toolbar"
               data-test="dashboard-setting-btn"
               @click="openSettingsDialog"
               icon-left="settings"
@@ -184,7 +159,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
             </OButton>
             <OButton
               variant="outline"
-              size="icon-xs"
+              size="icon-toolbar"
               @click="printDashboard"
               data-test="dashboard-print-btn"
             >
@@ -197,7 +172,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
             <OButton
               v-show="store.state.printMode !== true"
               variant="outline"
-              size="icon-xs"
+              size="icon-toolbar"
               @click="toggleFullscreen"
               data-test="dashboard-fullscreen-btn"
             >
@@ -213,7 +188,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
               v-if="!isFullscreen"
               v-show="store.state.printMode !== true"
               variant="outline"
-              size="icon-xs"
+              size="icon-toolbar"
               @click="openScheduledReports"
               data-test="view-dashboard-scheduled-reports"
             >
@@ -226,19 +201,19 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
               v-if="!isFullscreen"
               v-show="store.state.printMode !== true"
               variant="outline"
-              size="icon-xs"
+              size="icon-toolbar"
               data-test="dashboard-json-edit-btn"
               @click="openJsonEditor"
               icon-left="code"
             >
               <OTooltip :content="t('dashboard.editJson')" />
             </OButton>
-          </div>
-        </div>
-        <OSeparator />
-      </div>
+          </template>
+          </AppPageHeader>
+        </template>
 
-      <RenderDashboardCharts
+        <RenderDashboardCharts
+        :frame="false"
         :class="store.state.printMode ? '' : 'tw:flex-1 tw:min-h-0'"
         :key="
           currentDashboardData.data?.dashboardId + '-' + dashboardRemountKey
@@ -274,7 +249,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
         :runId="runId"
         @update:runId="updateRunId"
       />
-
       <DashboardSettings
         v-model:open="showDashboardSettingsDialog"
         @refresh="loadDashboard"
@@ -299,11 +273,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
         :tabs="currentDashboardData?.data?.tabs || []"
       />
 
-      <DashboardJsonEditor
-        v-model:open="showJsonEditorDialog"
-        :dashboard-data="currentDashboardData.data"
-        :save-json-dashboard="saveJsonDashboard"
-      />
+        <DashboardJsonEditor
+          v-model:open="showJsonEditorDialog"
+          :dashboard-data="currentDashboardData.data"
+          :save-json-dashboard="saveJsonDashboard"
+        />
+      </PageLayout>
     </div>
   </div>
 </template>
@@ -315,6 +290,7 @@ import {
   ref,
   watch,
   onActivated,
+  onDeactivated,
   nextTick,
   provide,
   defineAsyncComponent,
@@ -361,6 +337,13 @@ import OIcon from "@/lib/core/Icon/OIcon.vue";
 import OTooltip from "@/lib/overlay/Tooltip/OTooltip.vue";
 import OSpinner from "@/lib/feedback/Spinner/OSpinner.vue";
 import OSeparator from '@/lib/core/Separator/OSeparator.vue';
+import PageLayout from "@/components/common/PageLayout.vue";
+import AppPageHeader from "@/components/common/AppPageHeader.vue";
+import {
+  useAppBreadcrumb,
+  type Crumb,
+} from "@/composables/useAppBreadcrumb";
+import type { BreadcrumbItem } from "@/components/common/AppBreadcrumb.vue";
 import { useLoading } from "@/composables/useLoading";
 import shortURLService from "@/services/short_url";
 import { isEqual } from "lodash-es";
@@ -390,6 +373,8 @@ export default defineComponent({
   name: "ViewDashboard",
   emits: ["onDeletePanel"],
   components: {
+    PageLayout,
+    AppPageHeader,
     OSeparator,
     DateTimePickerDashboard,
     ShareButton,
@@ -1249,15 +1234,80 @@ export default defineComponent({
 
     // [END] date picker related variables
 
-    // back button to render dashboard List page
+    // Breadcrumb root crumb → dashboards list (module root; folder defaults).
+    const goToDashboardList = () => {
+      return router.push({
+        path: "/dashboards",
+        query: {
+          org_identifier: store.state.selectedOrganization.identifier,
+        },
+      });
+    };
+
+    // back button / folder crumb → dashboards list scoped to the current folder.
     const goBackToDashboardList = () => {
       return router.push({
         path: "/dashboards",
         query: {
           folder: route.query.folder ?? "default",
+          org_identifier: store.state.selectedOrganization.identifier,
         },
       });
     };
+
+    // Level-3 ancestor path: Dashboards › <Folder> › <Dashboard> (current).
+    // The two parent crumbs now have distinct targets (root vs current folder)
+    // and the current dashboard is the terminal, non-interactive crumb.
+    const breadcrumbItems = computed<BreadcrumbItem[]>(() => {
+      const items: BreadcrumbItem[] = [
+        {
+          label: t("dashboard.header"),
+          onClick: goToDashboardList,
+          dataTest: "dashboard-back-btn",
+        },
+        {
+          label: folderNameFromFolderId.value,
+          onClick: goBackToDashboardList,
+          title: folderNameFromFolderId.value,
+          dataTest: "dashboard-view-folder-breadcrumb",
+        },
+      ];
+      const title = currentDashboardData.data?.title;
+      if (title) {
+        items.push({
+          label: title,
+          title,
+          dataTest: "dashboard-view-current",
+        });
+      }
+      return items;
+    });
+
+    // Row-1 breadcrumb bar crumbs. In fullscreen/print, collapse to just the
+    // dashboard name (matches the old behavior of hiding the breadcrumb path).
+    const crumbs = computed<Crumb[]>(() => {
+      const title = currentDashboardData.data?.title || "";
+      if (isFullscreen.value || store.state.printMode === true)
+        return title
+          ? [
+              {
+                label: title,
+                icon: "dashboard",
+                current: true,
+                dataTest: "dashboard-name-title",
+              },
+            ]
+          : [];
+      // Drop crumbs whose label hasn't resolved yet (e.g. folder name before
+      // folders load) so we never render a zero-width crumb.
+      return breadcrumbItems.value
+        .filter((b) => (b.label ?? "").toString().trim() !== "")
+        .map((b, i, arr) => ({
+          ...b,
+          icon: i === 0 ? "dashboard" : undefined,
+          current: i === arr.length - 1,
+        }));
+    });
 
     //add panel
     const addPanelData = () => {
@@ -1812,6 +1862,17 @@ export default defineComponent({
       }
     });
 
+    // Publish the breadcrumb path to the top chrome bar. Defined here (end of
+    // setup) because `crumbs` reads `isFullscreen`, which is declared later — an
+    // immediate watch any earlier would hit a TDZ on it. (In fullscreen/print the
+    // chrome is hidden and `crumbs` collapses to just the title — harmless, since
+    // the row-1 AppPageHeader already shows the dashboard name there.)
+    const { publish, clear } = useAppBreadcrumb();
+    watch(crumbs, (c) => publish(c), { immediate: true });
+    onActivated(() => publish(crumbs.value));
+    onDeactivated(clear);
+    onUnmounted(clear);
+
     return {
       currentDashboardData,
       dashboardRemountKey,
@@ -1873,6 +1934,8 @@ export default defineComponent({
       savePanelLayout,
       renderDashboardChartsRef,
       folderNameFromFolderId,
+      breadcrumbItems,
+      crumbs,
       showJsonEditorDialog,
       openJsonEditor,
       saveJsonDashboard,
@@ -1957,10 +2020,6 @@ export default defineComponent({
 .dashboard-icons {
   height: 30px;
   transition: all 0.2s ease;
-
-  &:hover {
-    background-color: var(--o2-hover-accent);
-  }
 
   :deep(.q-btn-dropdown) {
     height: 30px;

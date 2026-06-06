@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 <template>
   <OTable
     v-if="isMetaOrg"
+    :frame="false"
     data-test="running-queries-table"
     :data="rows"
     :columns="columns"
@@ -30,7 +31,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
     :show-global-filter="false"
   >
     <template #empty>
-      <NoData />
+      <OEmptyState size="hero" preset="no-queries" hide-action />
     </template>
     <template #cell-actions="{ row }">
       <OButton
@@ -68,7 +69,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import useIsMetaOrg from "@/composables/useIsMetaOrg";
 import { ref, type Ref, defineComponent, computed } from "vue";
 import { useI18n } from "vue-i18n";
-import NoData from "@/components/shared/grid/NoData.vue";
+import OEmptyState from "@/lib/core/EmptyState/OEmptyState.vue";
 import OTable from "@/lib/core/Table/OTable.vue";
 import type { OTableColumnDef } from "@/lib/core/Table/OTable.types";
 import OButton from '@/lib/core/Button/OButton.vue';
@@ -78,7 +79,7 @@ import OCheckbox from "@/lib/forms/Checkbox/OCheckbox.vue";
 
 export default defineComponent({
   name: "RunningQueriesList",
-  components: { NoData, OTable, OButton, OSpinner, OCheckbox },
+  components: { OEmptyState, OTable, OButton, OSpinner, OCheckbox },
   props: {
     rows: {
       type: Array,

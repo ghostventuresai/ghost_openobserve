@@ -12,6 +12,13 @@ export interface OTableColumnMeta {
   headerClass?: string;
   /** Additional class applied to the <td> */
   cellClass?: string;
+  /**
+   * Mark this as the primary "name" column. Per the design system (HANDOFF §8.2)
+   * the record-name column renders at weight 500 — enough to separate it from
+   * metadata columns (which stay 400 / --text-3) without the "wall of bold".
+   * Only affects default-rendered cells; custom `cell` renderers style their own.
+   */
+  isName?: boolean;
   /** Format function applied to cell value before rendering */
   format?: (value: any, row: any) => any;
   /** Arbitrary metadata for custom cell renderers */
@@ -205,6 +212,12 @@ export interface OTableProps<TData = any> {
   emptyMessage?: string;
   dense?: boolean;
   bordered?: boolean;
+  /**
+   * Draws the outer frame (border) around the whole table region. Default true.
+   * Set false when the table is embedded inside an already-bordered container
+   * (e.g. a page card) so it renders flush without a double border.
+   */
+  frame?: boolean;
   striped?: boolean;
   stickyHeader?: boolean;
   showHeader?: boolean;
@@ -325,6 +338,9 @@ export interface OTableSlots<TData = any> {
   "header-actions"?: () => any;
   /** Content above the table */
   top?: () => any;
+  /** Toolbar rendered INSIDE the table's bordered frame, above the column
+   *  header (search / filters / view controls). Reads as part of the table. */
+  toolbar?: () => any;
   /** Content below the table (above pagination). Scoped with pagination state. */
   bottom?: (props: {
     currentPage: number;
